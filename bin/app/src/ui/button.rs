@@ -56,6 +56,7 @@ pub struct Button {
     dc_key: u64,
 
     mouse_btn_held: AtomicBool,
+    hovered: AtomicBool,
 }
 
 impl Button {
@@ -79,6 +80,7 @@ impl Button {
             debug,
             dc_key: OsRng.gen(),
             mouse_btn_held: AtomicBool::new(false),
+            hovered: AtomicBool::new(false),
         });
 
         Pimpl::Button(self_)
@@ -139,6 +141,22 @@ impl UIObject for Button {
                 ),
             )],
         })
+    }
+
+    async fn handle_mouse_move(&self, mouse_pos: Point) -> bool {
+        if !self.is_active.get() {
+            return false
+        }
+        let hovered = self.rect.get().contains(mouse_pos);
+        let prev = self.hovered.swap(hovered, Ordering::Relaxed);
+        if prev != hovered {
+            d!("mouse_{}! on {:?}", if hovered { "enter" } else { "leave" }, self);
+            let node = self.node.upgrade().unwrap();
+            node.trigger(if hovered { "mouse_enter" } else { "mouse_leave" }, vec![])
+                .await
+                .unwrap();
+        }
+        false
     }
 
     async fn handle_mouse_btn_down(&self, btn: MouseButton, mouse_pos: Point) -> bool {

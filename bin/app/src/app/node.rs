@@ -185,6 +185,8 @@ pub fn create_button(name: &str) -> SceneNode {
     node.add_property(prop).unwrap();
 
     node.add_signal("click", "Button clicked event", vec![]).unwrap();
+    node.add_signal("mouse_enter", "Mouse entered the button", vec![]).unwrap();
+    node.add_signal("mouse_leave", "Mouse left the button", vec![]).unwrap();
 
     node
 }
