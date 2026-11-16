@@ -317,6 +317,29 @@ async fn load_plugins(
         darkirc.register("recv", slot).unwrap();
         let sg_root2 = sg_root.clone();
         let darkirc_nick = PropertyStr::wrap(&darkirc, Role::App, "nick", 0).unwrap();
+
+        // Mirror the plugin's nick onto the chatviews.
+        let nick_sub = darkirc_nick.prop().subscribe_modify();
+        let sg_root_nick = sg_root.clone();
+        let redraw_nick = redraw.clone();
+        let darkirc_nick2 = darkirc_nick.clone();
+        let listen_nick = ex.spawn(async move {
+            loop {
+                let atom = &mut redraw_nick.make_guard(gfxtag!("darkirc nick"));
+                let nick = darkirc_nick2.get();
+                for path in [
+                    "/window/content/chat/main_chat_layer/content/chatty",
+                    "/window/content/wallet/main_layer/feed_layer/feed_chatty",
+                ] {
+                    let chatview = sg_root_nick.lookup_node(path).unwrap();
+                    chatview.set_property_str(atom, Role::App, "my_nick", nick.as_str()).unwrap();
+                }
+                if nick_sub.receive().await.is_err() {
+                    break
+                }
+            }
+        });
+
         let redraw2 = redraw.clone();
         let listen_recv = ex.spawn(async move {
         while let Ok(data) = recvr.recv().await {
@@ -442,6 +465,7 @@ async fn load_plugins(
 
         listeners.push(listen_recv);
         listeners.push(listen_connect);
+        listeners.push(listen_nick);
     }
 
     #[cfg(feature = "enable-plugin-fud")]

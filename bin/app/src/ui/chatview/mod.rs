@@ -1358,6 +1358,7 @@ impl UIObject for ChatView {
             "timestamp_color",
             "text_color",
             "show_channel",
+            "my_nick",
         ] {
             let Some(prop) = node_ref.get_property(name) else { continue };
             on_modify.when_change_external(prop, |self_, _| async move {
@@ -1370,6 +1371,7 @@ impl UIObject for ChatView {
             "action_text_color",
             "url_text_color",
             "highlight_text_color",
+            "mention_text_color",
             "channel_color",
             "channel_font_size",
             "channel_spacing",

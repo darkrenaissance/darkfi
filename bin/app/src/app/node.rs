@@ -1028,6 +1028,10 @@ pub fn create_chatview(name: &str) -> SceneNode {
     prop.set_defaults_bool(vec![false]).unwrap();
     node.add_property(prop).unwrap();
 
+    let mut prop = Property::new("my_nick", PropertyType::Str, PropertySubType::Null, PERM_APP);
+    prop.set_defaults_str(vec![String::new()]).unwrap();
+    node.add_property(prop).unwrap();
+
     let mut prop =
         Property::new("text_color", PropertyType::Float32, PropertySubType::Color, PERM_STYLE);
     prop.set_array_len(4);
@@ -1174,6 +1178,28 @@ pub fn create_privmsg_node(name: &str) -> SceneNode {
 
     let mut prop = Property::new(
         "highlight_bg_color",
+        PropertyType::Float32,
+        PropertySubType::Color,
+        PERM_STYLE,
+    );
+    prop.set_array_len(4);
+    prop.set_range_f32(0., 1.);
+    prop.allow_exprs();
+    node.add_property(prop).unwrap();
+
+    let mut prop = Property::new(
+        "mention_text_color",
+        PropertyType::Float32,
+        PropertySubType::Color,
+        PERM_STYLE,
+    );
+    prop.set_array_len(4);
+    prop.set_range_f32(0., 1.);
+    prop.allow_exprs();
+    node.add_property(prop).unwrap();
+
+    let mut prop = Property::new(
+        "mention_bg_color",
         PropertyType::Float32,
         PropertySubType::Color,
         PERM_STYLE,

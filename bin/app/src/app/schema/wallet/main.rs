@@ -192,6 +192,7 @@ pub async fn make(
     wire_color(&privmsg_node, "url_text_color", &theme, "chatview.url_text_color").unwrap();
     wire_color(&privmsg_node, "highlight_text_color", &theme, "chatview.highlight_text_color")
         .unwrap();
+    wire_color(&privmsg_node, "mention_text_color", &theme, "chatview.mention_text_color").unwrap();
     wire_color(&privmsg_node, "channel_color", &theme, "chatview.channel_color").unwrap();
     let prop = privmsg_node.get_property("url_bg_color").unwrap();
     prop.set_default_f32_multi(&[0., 0.13, 0.08, 1.]).unwrap();
@@ -200,6 +201,8 @@ pub async fn make(
     prop.set_default_f32_multi(&[0.11, 0.6, 0.63, 1.]).unwrap();
     let prop = privmsg_node.get_property("highlight_bg_color").unwrap();
     prop.set_default_f32_multi(&[0.15, 0.13, 0.12, 1.]).unwrap();
+    let prop = privmsg_node.get_property("mention_bg_color").unwrap();
+    prop.set_default_f32_multi(&[0.15, 0.11, 0.20, 1.]).unwrap();
     // Channel label chip: same values as the chat screen.
     let prop = privmsg_node.get_property("channel_bg_color").unwrap();
     prop.set_default_f32_multi(&rgba!(0x263B3Cff)).unwrap();
@@ -790,7 +793,7 @@ pub async fn make(
     prop.set_default_expr(2, code).unwrap();
     prop.set_default_f32(3, BUTTON_HEIGHT).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BUTTON_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "receive").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-receive-btn").unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "center").unwrap();
     // Class wiring: the receive label follows the shared wallet accent token
     wire_color(&node, "text_color", &theme, "wallet.accent_color").unwrap();
@@ -866,7 +869,7 @@ pub async fn make(
     prop.set_default_expr(2, code).unwrap();
     prop.set_default_f32(3, BUTTON_HEIGHT).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BUTTON_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "send").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-send-btn").unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "center").unwrap();
     // Class wiring: the send label follows the shared wallet accent token
     wire_color(&node, "text_color", &theme, "wallet.accent_color").unwrap();
@@ -895,7 +898,7 @@ pub async fn make(
         &window_scale,
         i18n_fish,
         "tokens_label",
-        "TOKENS",
+        "wallet-tokens-title",
         &mut y,
     )
     .await;
@@ -1027,8 +1030,7 @@ async fn make_feed_header(
     prop.set_default_expr(2, expr::load_var("w")).unwrap();
     prop.set_default_f32(3, FEED_HEADER_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, FEED_HEADER_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "CHAT").unwrap();
-    node.set_property_bool(atom, Role::App, "use_i18n", false).unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-chat-btn").unwrap();
     wire_color(&node, "text_color", theme, "text_color")?;
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
     let node = node

@@ -38,7 +38,9 @@ use url::Url;
 use crate::{
     app::node::{create_datemsg_node, create_filemsg_node, create_privmsg_node},
     gfx::{DrawInstruction, Point, Renderer},
-    prop::{PropertyBool, PropertyColor, PropertyFloat32, PropertyPtr, PropertyRect, Role},
+    prop::{
+        PropertyBool, PropertyColor, PropertyFloat32, PropertyPtr, PropertyRect, PropertyStr, Role,
+    },
     scene::{Pimpl, SceneNodePtr, SceneNodeWeak},
     util::i18n::I18nBabelFish,
 };
@@ -70,6 +72,7 @@ pub struct SharedProps {
     pub hi_bg_color: PropertyColor,
     /// Whether each privmsg renders its channel name in the gutter.
     pub show_channel: PropertyBool,
+    pub my_nick: PropertyStr,
     pub window_scale: PropertyFloat32,
     /// The chatview's rect; `.w` is the wrap width.
     pub rect: PropertyRect,
@@ -101,6 +104,8 @@ impl SharedProps {
             .expect("chatview hi_bg_color");
         let show_channel = PropertyBool::wrap(chatview_node, Role::Internal, "show_channel", 0)
             .expect("chatview show_channel");
+        let my_nick = PropertyStr::wrap(chatview_node, Role::Internal, "my_nick", 0)
+            .expect("chatview my_nick");
         let rect =
             PropertyRect::wrap(chatview_node, Role::Internal, "rect").expect("chatview rect");
 
@@ -115,6 +120,7 @@ impl SharedProps {
             text_color,
             hi_bg_color,
             show_channel,
+            my_nick,
             window_scale,
             rect,
         }

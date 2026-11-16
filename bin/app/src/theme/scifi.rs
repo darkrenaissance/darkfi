@@ -136,6 +136,7 @@ async fn scifi_apply(ctx: &ThemeCtx) -> Result<()> {
         ("chatview.action_text_color", [0.5, 0.25, 0.75, 1.]),
         ("chatview.url_text_color", [0., 0.94, 1., 1.]),
         ("chatview.highlight_text_color", [0.91, 0.57, 0.49, 1.]),
+        ("chatview.mention_text_color", [0.816, 0.627, 1., 1.]),
         ("wallet.text_color", [1., 1., 1., 1.]),
         ("wallet.title_color", [0.6471, 0.8667, 0.8157, 1.]),
         ("wallet.label_color", [0.6902, 1., 1., 1.]),

@@ -130,6 +130,8 @@ pub struct PrivOwnProps {
     pub url_bg_color: PropertyColor,
     pub highlight_text_color: PropertyColor,
     pub highlight_bg_color: PropertyColor,
+    pub mention_text_color: PropertyColor,
+    pub mention_bg_color: PropertyColor,
     pub url_bg_border_size: PropertyFloat32,
     pub url_bg_border_color: PropertyColor,
     pub cap_max_height: PropertyFloat32,
@@ -255,6 +257,7 @@ struct LayoutSig {
     channel_bg_color: Color,
     channel_border_color: Color,
     channel_border_size: f32,
+    my_nick: String,
 }
 
 struct PrivInner {
@@ -313,6 +316,10 @@ impl PrivMsgNode {
             PropertyColor::wrap(node_ref, Role::Internal, "highlight_text_color").unwrap();
         let highlight_bg_color =
             PropertyColor::wrap(node_ref, Role::Internal, "highlight_bg_color").unwrap();
+        let mention_text_color =
+            PropertyColor::wrap(node_ref, Role::Internal, "mention_text_color").unwrap();
+        let mention_bg_color =
+            PropertyColor::wrap(node_ref, Role::Internal, "mention_bg_color").unwrap();
         let url_bg_border_size =
             PropertyFloat32::wrap(node_ref, Role::Internal, "url_bg_border_size", 0).unwrap();
         let url_bg_border_color =
@@ -355,6 +362,8 @@ impl PrivMsgNode {
                 url_bg_color,
                 highlight_text_color,
                 highlight_bg_color,
+                mention_text_color,
+                mention_bg_color,
                 url_bg_border_size,
                 url_bg_border_color,
                 cap_max_height,
@@ -430,6 +439,7 @@ impl PrivMsgNode {
             channel_bg_color: self.own.channel_bg_color.get(),
             channel_border_color: self.own.channel_border_color.get(),
             channel_border_size: self.own.channel_border_size.get(),
+            my_nick: self.shared.my_nick.get(),
         }
     }
 
@@ -444,6 +454,7 @@ impl PrivMsgNode {
 
         let url_color = self.own.url_text_color.get();
         let highlight_color = self.own.highlight_text_color.get();
+        let mention_color = self.own.mention_text_color.get();
         let highlight_ranges = {
             let off = data.body_offset();
             let mut ranges = vec![];
@@ -455,15 +466,31 @@ impl PrivMsgNode {
             }
             ranges
         };
-        let url_ranges =
-            url_color_ranges(&linetext[data.body_offset()..], data.body_offset(), url_color);
+        let body_offset = data.body_offset();
+        let url_ranges = url_color_ranges(&linetext[body_offset..], body_offset, url_color);
 
         let mut foreground_colors = vec![];
         if !data.is_notice {
-            foreground_colors.push((0..data.body_offset(), sig.nick_color));
+            foreground_colors.push((0..body_offset, sig.nick_color));
         }
         foreground_colors.extend(url_ranges.iter().cloned());
         foreground_colors.extend(highlight_ranges.iter().map(|r| (r.clone(), highlight_color)));
+
+        // Body text scanned for nick mentions
+        let body = &linetext[body_offset..];
+        let lower = |c: char| c.to_lowercase().next().unwrap();
+        let nick: Vec<char> = sig.my_nick.chars().map(lower).collect();
+        if !nick.is_empty() {
+            let chars: Vec<(usize, char)> =
+                body.char_indices().map(|(i, c)| (i, lower(c))).collect();
+            for (i, w) in chars.windows(nick.len()).enumerate() {
+                if w.iter().zip(&nick).all(|((_, c), n)| c == n) {
+                    let end = chars.get(i + nick.len()).map_or(body.len(), |(b, _)| *b);
+                    foreground_colors
+                        .push((body_offset + chars[i].0..body_offset + end, mention_color));
+                }
+            }
+        }
 
         let timestr = gen_timestr(data.ts);
         let ts_layout = text::make_layout(
@@ -700,6 +727,8 @@ impl PrivMsgNode {
         self.own.url_text_color.eval(atom).expect("url_text_color");
         self.own.highlight_text_color.eval(atom).expect("highlight_text_color");
         self.own.highlight_bg_color.eval(atom).expect("highlight_bg_color");
+        self.own.mention_text_color.eval(atom).expect("mention_text_color");
+        self.own.mention_bg_color.eval(atom).expect("mention_bg_color");
         self.own.cap_max_height.eval(atom).expect("cap_max_height");
         self.own.channel_color.eval(atom).expect("channel_color");
         self.own.channel_font_size.eval(atom).expect("channel_font_size");
@@ -765,6 +794,17 @@ impl PrivMsgNode {
                 0.,
                 renderer,
                 gfxtag!("chatview_privmsg_highlightbg"),
+            );
+            instrs.extend(bg_instrs);
+
+            let bg_instrs = text::render_backgrounds(
+                &inst.txt_layout,
+                self.own.mention_text_color.get(),
+                self.own.mention_bg_color.get(),
+                [0., 0., 0., 0.],
+                0.,
+                renderer,
+                gfxtag!("chatview_privmsg_mentionbg"),
             );
             instrs.extend(bg_instrs);
 

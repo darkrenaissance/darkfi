@@ -588,6 +588,7 @@ pub async fn make(
     wire_color(&privmsg_node, "url_text_color", &theme, "chatview.url_text_color").unwrap();
     wire_color(&privmsg_node, "highlight_text_color", &theme, "chatview.highlight_text_color")
         .unwrap();
+    wire_color(&privmsg_node, "mention_text_color", &theme, "chatview.mention_text_color").unwrap();
 
     // Channel label styling: text color follows the shared token; the
     // chip gets a visible bg + border. Font size and spacing match the
@@ -618,6 +619,9 @@ pub async fn make(
 
     let prop = privmsg_node.get_property("highlight_bg_color").unwrap();
     prop.set_default_f32_multi(&[0.15, 0.13, 0.12, 1.]).unwrap();
+
+    let prop = privmsg_node.get_property("mention_bg_color").unwrap();
+    prop.set_default_f32_multi(&[0.15, 0.11, 0.20, 1.]).unwrap();
 
     // "Copied link" overlay styling (mirrors the edit action menu)
     let prop = privmsg_node.get_property("url_copy_fg_color").unwrap();
@@ -1094,6 +1098,7 @@ pub async fn make(
                 me,
                 window_scale.clone(),
                 renderer.clone(),
+                i18n_fish.clone(),
                 redraw.clone(),
                 BaseEditType::MultiLine,
                 ex.clone(),
@@ -1616,7 +1621,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, 1000.).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "Change your nickname").unwrap();
+    node.set_property_str(atom, Role::App, "text", "chat-nick-desc").unwrap();
     //node.set_property_bool(atom, Role::App, "debug", true).unwrap();
     //node.set_property_str(atom, Role::App, "text", "anon1").unwrap();
     let prop = node.get_property("text_color").unwrap();
@@ -1703,7 +1708,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, 1000.).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "Send an action message").unwrap();
+    node.set_property_str(atom, Role::App, "text", "chat-me-desc").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[0., 0.94, 1., 1.]).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();

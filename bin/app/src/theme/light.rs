@@ -79,6 +79,7 @@ async fn light_apply(ctx: &ThemeCtx) -> Result<()> {
         ("chatview.action_text_color", [0.20, 0.20, 0.20, 1.]),
         ("chatview.url_text_color", [0.30, 0.20, 0.10, 1.]),
         ("chatview.highlight_text_color", [0.90, 0.66, 0.58, 1.]),
+        ("chatview.mention_text_color", [0.72, 0.55, 0.95, 1.]),
         ("wallet.text_color", [0.08, 0.08, 0.08, 1.]),
         ("wallet.title_color", [0.08, 0.08, 0.08, 1.]),
         ("wallet.label_color", [0.20, 0.20, 0.20, 1.]),
