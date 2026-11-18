@@ -28,6 +28,42 @@ net-outbound = 出站
 settings-title = 设置
 settings-search-placeholder = 搜索...
 
+# Settings info overlay
+setting-chat-is-enabled-title = 启用聊天
+setting-chat-is-enabled-desc =
+    连接到 darkirc 网络并显示聊天界面。
+
+    禁用后,聊天界面将被隐藏,插件也不会建立连接。
+setting-net-transport-title = 传输方式
+setting-net-transport-desc =
+    应用连接 darkfi 节点的方式。
+
+    tcp 通过 TCP+TLS 直接连接。tor 通过 Tor 网络路由流量,向所连接的节点隐藏你的 IP 地址,但会增加延迟。
+
+    更改仅对新连接生效。
+setting-wallet-tcp-rpc-title = darkfid TCP 端点
+setting-wallet-tcp-rpc-desc =
+    传输方式为 tcp 时使用的 darkfid 节点 JSON-RPC 端点。
+
+    钱包通过该节点同步余额并发送交易。
+setting-wallet-tor-rpc-title = darkfid Tor 端点
+setting-wallet-tor-rpc-desc =
+    传输方式为 tor 时使用的 darkfid 节点 JSON-RPC 端点。
+
+    钱包通过该节点同步余额并发送交易。
+setting-theme-title = 主题
+setting-theme-desc =
+    整个应用的配色方案与样式。
+
+    切换主题立即生效。
+setting-locale-title = 语言
+setting-locale-desc = 应用界面使用的语言。
+setting-win-scale-title = 界面缩放
+setting-win-scale-desc = 缩放所有界面元素。
+setting-audio-master-volume-title = 主音量
+setting-audio-master-volume-desc =
+    应用声音与通知的整体音量,范围 0(静音)到 100。
+
 # Wallet
 wallet-receive-btn = 接收
 wallet-send-btn = 发送

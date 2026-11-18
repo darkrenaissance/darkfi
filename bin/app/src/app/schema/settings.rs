@@ -28,13 +28,13 @@ use crate::{
     expr::{self, Compiler},
     gfx::gfxtag,
     prop::{
-        PropertyAtomicGuard, PropertyFloat32, PropertyPtr, PropertyStr, PropertyType,
-        PropertyValue, Role,
+        Property, PropertyAtomicGuard, PropertyFloat32, PropertyPermission, PropertyPtr,
+        PropertyStr, PropertySubType, PropertyType, PropertyValue, Role,
     },
     scene::{SceneNode, SceneNodePtr, Slot},
     setting::{self, SettingSpec, Widget},
     shape,
-    theme::wire_color,
+    theme::{wire_color, wire_shape},
     ui::{
         BaseEdit, BaseEditType, Button, Dropdown, Layer, ShapeVertex, Shortcut, Slider, Text,
         VectorArt, VectorShape,
@@ -42,6 +42,7 @@ use crate::{
     util::i18n::I18nBabelFish,
 };
 
+use darkfi::system::msleep;
 use darkfi_serial::{deserialize, Decodable};
 
 use std::{
@@ -75,6 +76,15 @@ mod android_ui_consts {
     pub const CURSOR_ASCENT: f32 = 50.;
     pub const CURSOR_DESCENT: f32 = 20.;
     pub const SELECT_ASCENT: f32 = 50.;
+    pub const INFO_BORDER_W: f32 = 1.;
+    pub const INFO_PAD_X: f32 = 20.;
+    pub const INFO_PAD_Y: f32 = 16.;
+    pub const INFO_TITLE_DESC_GAP: f32 = 8.;
+    pub const INFO_TITLE_FONTSIZE: f32 = 18.;
+    pub const INFO_OVERLAY_MARGIN: f32 = 20.;
+    pub const INFO_OVERLAY_MAX_FULL_W: f32 = 1200.;
+    pub const INFO_OVERLAY_MAX_W: f32 = 640.;
+
     pub const SELECT_DESCENT: f32 = 20.;
 
     pub const BACKARROW_SCALE: f32 = 30.;
@@ -122,6 +132,15 @@ pub mod ui_consts {
     pub const CURSOR_ASCENT: f32 = 24.;
     pub const CURSOR_DESCENT: f32 = 8.;
     pub const SELECT_ASCENT: f32 = 30.;
+    pub const INFO_BORDER_W: f32 = 1.;
+    pub const INFO_PAD_X: f32 = 20.;
+    pub const INFO_PAD_Y: f32 = 16.;
+    pub const INFO_TITLE_DESC_GAP: f32 = 8.;
+    pub const INFO_TITLE_FONTSIZE: f32 = 18.;
+    pub const INFO_OVERLAY_MARGIN: f32 = 20.;
+    pub const INFO_OVERLAY_MAX_FULL_W: f32 = 1200.;
+    pub const INFO_OVERLAY_MAX_W: f32 = 640.;
+
     pub const SELECT_DESCENT: f32 = 10.;
 
     pub const BACKARROW_SCALE: f32 = 15.;
@@ -417,13 +436,23 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
         .await;
     layer_node.link(node);
 
+    let info_shown: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+
     let sg_root3 = app.sg_root.clone();
+    let info_shown_search = info_shown.clone();
     let search = move || {
         let atom = &mut PropertyAtomicGuard::none();
 
         let path = "/window/content/settings_layer/search_input";
         let node = sg_root3.lookup_node(path.to_string()).unwrap();
         let search_string = node.get_property_str("text").unwrap();
+
+        if let Some(node) =
+            sg_root3.lookup_node("/window/content/settings_layer/info_overlay".to_string())
+        {
+            node.set_property_bool(atom, Role::App, "is_open", false).unwrap();
+        }
+        *info_shown_search.lock().unwrap() = None;
 
         let path = "/window/content/settings_layer/settings";
         let node = sg_root3.lookup_node(path.to_string()).unwrap();
@@ -614,10 +643,22 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
     prop.set_default_expr(3, expr::load_var("h")).unwrap();
     settings_layer_node.set_property_bool(atom, Role::App, "is_visible", true).unwrap();
     settings_layer_node.set_property_u32(atom, Role::App, "z_index", 0).unwrap();
+    settings_layer_node.set_property_u32(atom, Role::App, "priority", settings_map.len() as u32);
     let settings_layer_node = settings_layer_node
         .setup(|me| Layer::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
         .await;
     layer_node.link(settings_layer_node.clone());
+
+    // Info overlay
+    let info_overlay_node = make_info_overlay(
+        app,
+        &layer_node,
+        i18n_fish,
+        window_scale.clone(),
+        settings_map.len() as u32,
+        info_shown.clone(),
+    )
+    .await;
 
     // Iterate over the map and process each setting
     for (row_idx, setting) in settings_map.values().enumerate() {
@@ -918,6 +959,98 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             })
             .await;
         setting_layer_node.link(label_value_node);
+
+        // Name-area button
+        let title_btn_node = create_button("title_btn");
+        title_btn_node
+            .set_property_bool(atom, Role::App, "is_active", setting_clone.spec.title.is_some())
+            .unwrap();
+        let prop = title_btn_node.get_property("rect").unwrap();
+        prop.set_default_f32(0, 0.).unwrap();
+        prop.set_default_f32(1, 0.).unwrap();
+        prop.clone()
+            .set_expr(atom, Role::App, 2, cc.compile("w * X_RATIO - BORDER_RIGHT_SCALE").unwrap())
+            .unwrap();
+        prop.set_default_f32(3, SETTING_LABEL_LINESPACE).unwrap();
+
+        // Hover highlight
+        let node = create_vector_art("info_hover_bg");
+        let prop = node.get_property("rect").unwrap();
+        prop.set_default_f32(0, 0.).unwrap();
+        prop.set_default_f32(1, 0.).unwrap();
+        prop.clone()
+            .set_expr(atom, Role::App, 2, cc.compile("w * X_RATIO - BORDER_RIGHT_SCALE").unwrap())
+            .unwrap();
+        prop.set_default_f32(3, SETTING_LABEL_LINESPACE).unwrap();
+        node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+        node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
+
+        let mut shape = VectorShape::new();
+        shape.add_filled_box(
+            expr::const_f32(0.),
+            expr::const_f32(0.),
+            expr::load_var("w"),
+            expr::load_var("h"),
+            [1., 1., 1., 0.06],
+        );
+        node.set_property_shape(atom, Role::App, "shape", shape).unwrap();
+        let hover_bg_node = node
+            .setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
+            .await;
+        setting_layer_node.link(hover_bg_node.clone());
+
+        for (signal, visible) in [("mouse_enter", true), ("mouse_leave", false)] {
+            let (slot, recvr) = Slot::new(signal);
+            title_btn_node.register(signal, slot).unwrap();
+            let hover_bg2 = hover_bg_node.clone();
+            let redraw2 = app.redraw_trigger.clone();
+            let listen_hover = app.ex.spawn(async move {
+                while let Ok(_) = recvr.recv().await {
+                    let atom = &mut redraw2.make_guard(gfxtag!("settings info hover"));
+                    hover_bg2.set_property_bool(atom, Role::App, "is_visible", visible).unwrap();
+                }
+            });
+            app.tasks.lock().push(listen_hover);
+        }
+
+        let (slot, recvr) = Slot::new("title_btn_clicked");
+        title_btn_node.register("click", slot).unwrap();
+        let setting2 = setting.clone();
+        let row_root2 = setting_layer_node.clone();
+        let info_overlay2 = info_overlay_node.clone();
+        let info_shown2 = info_shown.clone();
+        let redraw2 = app.redraw_trigger.clone();
+        let listen_title = app.ex.spawn(async move {
+            while let Ok(_) = recvr.recv().await {
+                let atom = &mut redraw2.make_guard(gfxtag!("settings info toggle"));
+                if info_shown2.lock().unwrap().as_deref() == Some(&setting2.name) {
+                    info_overlay2.set_property_bool(atom, Role::App, "is_open", false).unwrap();
+                    *info_shown2.lock().unwrap() = None;
+                    continue
+                }
+
+                let title = setting2.spec.title.unwrap();
+                let desc = setting2.spec.desc.unwrap();
+                let title_node = info_overlay2.lookup_node("/info_title").unwrap();
+                title_node.set_property_str(atom, Role::App, "text", title).unwrap();
+                let desc_node = info_overlay2.lookup_node("/info_desc").unwrap();
+                desc_node.set_property_str(atom, Role::App, "text", desc).unwrap();
+
+                // Position the overlay just under this row
+                let row_y = row_root2.get_property("rect").unwrap().get_f32(1).unwrap();
+                let overlay_rect = info_overlay2.get_property("rect").unwrap();
+                overlay_rect.set_f32(atom, Role::App, 1, row_y + SETTING_LABEL_LINESPACE).unwrap();
+
+                info_overlay2.set_property_bool(atom, Role::App, "is_open", true).unwrap();
+                *info_shown2.lock().unwrap() = Some(setting2.name.clone());
+            }
+        });
+        app.tasks.lock().push(listen_title);
+
+        let node = title_btn_node
+            .setup(|me| Button::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
+            .await;
+        setting_layer_node.link(node);
 
         let editz_text: Option<PropertyStr>;
         let mut row_edit_node: Option<SceneNodePtr> = None;
@@ -1712,6 +1845,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
         let sg_root2 = app.sg_root.clone();
         let redraw2 = app.redraw_trigger.clone();
         let settings_map2 = settings_map.clone();
+        let info_shown2 = info_shown.clone();
         let is_visible = layer_node.get_property("is_visible").unwrap();
         let is_visible_sub = is_visible.subscribe_modify();
         let listen_visible = app.ex.spawn(async move {
@@ -1729,9 +1863,26 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     continue
                 }
                 let atom = &mut redraw2.make_guard(gfxtag!("settings resync"));
+
+                *info_shown2.lock().unwrap() = None;
+                if let Some(node) =
+                    sg_root2.lookup_node("/window/content/settings_layer/info_overlay")
+                {
+                    node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+                    node.set_property_bool(atom, Role::App, "is_open", false).unwrap();
+                }
+                if let Some(node) =
+                    sg_root2.lookup_node("/window/content/settings_layer/info_dismiss_layer")
+                {
+                    node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+                }
+
                 for (name, setting) in settings_map2.iter() {
                     let path = format!("/window/content/settings_layer/settings/{name}");
                     let Some(row) = sg_root2.lookup_node(&path) else { continue };
+                    if let Some(node) = row.lookup_node("/info_hover_bg") {
+                        node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+                    }
                     if setting.spec.widget == Widget::Toggle {
                         refresh_bool_row(setting, &row, atom);
                     } else if matches!(setting.spec.widget, Widget::Slider { .. }) {
@@ -1763,6 +1914,232 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
     let counter_text = node.get_children().len().to_string();
     let node = app.sg_root.lookup_node("/window/content/settings_layer/search_count").unwrap();
     node.set_property_str(atom, Role::App, "text", &counter_text).unwrap();
+}
+
+async fn make_info_overlay(
+    app: &App,
+    parent: &SceneNodePtr,
+    i18n_fish: &I18nBabelFish,
+    window_scale: PropertyFloat32,
+    rows_priority: u32,
+    info_shown: Arc<Mutex<Option<String>>>,
+) -> SceneNodePtr {
+    let atom = &mut PropertyAtomicGuard::none();
+    let mut cc = expr::Compiler::new();
+    cc.add_const_f32("INFO_OVERLAY_MARGIN", INFO_OVERLAY_MARGIN);
+    cc.add_const_f32("INFO_OVERLAY_MAX_FULL_W", INFO_OVERLAY_MAX_FULL_W);
+    cc.add_const_f32("INFO_OVERLAY_MAX_W", INFO_OVERLAY_MAX_W);
+    cc.add_const_f32("INFO_PAD_X", INFO_PAD_X);
+    cc.add_const_f32("INFO_PAD_Y", INFO_PAD_Y);
+    cc.add_const_f32("INFO_TITLE_DESC_GAP", INFO_TITLE_DESC_GAP);
+    let theme = app.sg_root.lookup_node("/theme").unwrap();
+
+    // Overlay layer
+    let mut info_overlay_node = create_layer("info_overlay");
+    let prop = info_overlay_node.get_property("rect").unwrap();
+    prop.set_default_f32(0, INFO_OVERLAY_MARGIN).unwrap();
+    prop.set_default_f32(1, 0.).unwrap();
+    let code = cc
+        .compile(
+            "if w < INFO_OVERLAY_MAX_FULL_W { \
+         w - 2 * INFO_OVERLAY_MARGIN } else { INFO_OVERLAY_MAX_W }",
+        )
+        .unwrap();
+    prop.set_default_expr(2, code).unwrap();
+    let code =
+        cc.compile("INFO_PAD_Y * 2 + title_height + INFO_TITLE_DESC_GAP + desc_height").unwrap();
+    prop.set_default_expr(3, code).unwrap();
+    let mut prop = Property::new(
+        "is_open",
+        PropertyType::Bool,
+        PropertySubType::Null,
+        PropertyPermission { read: Role::ALL, write: Role::App },
+    );
+    prop.set_defaults_bool(vec![false]).unwrap();
+    info_overlay_node.add_property(prop).unwrap();
+    info_overlay_node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+    info_overlay_node.set_property_u32(atom, Role::App, "z_index", 5).unwrap();
+    info_overlay_node.set_property_u32(atom, Role::App, "priority", rows_priority + 2).unwrap();
+    let info_overlay_node = info_overlay_node
+        .setup(|me| Layer::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
+        .await;
+    parent.link(info_overlay_node.clone());
+
+    // Outside-click catcher
+    let node = create_layer("info_dismiss_layer");
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, 0.).unwrap();
+    prop.set_default_f32(1, 0.).unwrap();
+    prop.set_default_expr(2, expr::load_var("w")).unwrap();
+    prop.set_default_expr(3, expr::load_var("h")).unwrap();
+    node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 0).unwrap();
+    node.set_property_u32(atom, Role::App, "priority", rows_priority + 1).unwrap();
+    let info_dismiss_layer =
+        node.setup(|me| Layer::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    parent.link(info_dismiss_layer.clone());
+
+    let node = create_button("info_dismiss_btn");
+    node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, 0.).unwrap();
+    prop.set_default_f32(1, 0.).unwrap();
+    prop.set_default_expr(2, expr::load_var("w")).unwrap();
+    prop.set_default_expr(3, expr::load_var("h")).unwrap();
+
+    let (slot, recvr) = Slot::new("info_dismiss_clicked");
+    node.register("click", slot).unwrap();
+    let info_overlay2 = info_overlay_node.clone();
+    let info_shown2 = info_shown.clone();
+    let redraw = app.redraw_trigger.clone();
+    let listen_dismiss = app.ex.spawn(async move {
+        while let Ok(_) = recvr.recv().await {
+            let atom = &mut redraw.make_guard(gfxtag!("settings info dismiss"));
+            info_overlay2.set_property_bool(atom, Role::App, "is_open", false).unwrap();
+            *info_shown2.lock().unwrap() = None;
+        }
+    });
+    app.tasks.lock().push(listen_dismiss);
+
+    let node =
+        node.setup(|me| Button::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    info_dismiss_layer.link(node);
+
+    // Overlay background
+    let node = create_vector_art("info_bg");
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, 0.).unwrap();
+    prop.set_default_f32(1, 0.).unwrap();
+    prop.set_default_expr(2, expr::load_var("w")).unwrap();
+    prop.set_default_expr(3, expr::load_var("h")).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 0).unwrap();
+    wire_shape(&node, "shape", &theme, "settings.info_overlay_shape").unwrap();
+    let node =
+        node.setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    info_overlay_node.link(node);
+
+    // Swallow clicks on empty space inside the overlay
+    let node = create_button("info_capture_btn");
+    node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, 0.).unwrap();
+    prop.set_default_f32(1, 0.).unwrap();
+    prop.set_default_expr(2, expr::load_var("w")).unwrap();
+    prop.set_default_expr(3, expr::load_var("h")).unwrap();
+    let node =
+        node.setup(|me| Button::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    info_overlay_node.link(node);
+
+    // Overlay title
+    let node = create_text("info_title");
+    let title_h_prop = node.get_property("height").unwrap();
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, INFO_PAD_X).unwrap();
+    prop.set_default_f32(1, INFO_PAD_Y).unwrap();
+    let code = cc.compile("w - INFO_PAD_X * 2").unwrap();
+    prop.set_default_expr(2, code).unwrap();
+    prop.set_default_f32(3, 100.).unwrap();
+    node.get_property("font_size").unwrap().set_default_f32(0, INFO_TITLE_FONTSIZE).unwrap();
+    node.set_property_str(atom, Role::App, "text", "").unwrap();
+    node.set_property_enum(atom, Role::App, "overflow_wrap", "anywhere").unwrap();
+    node.get_property("text_color")
+        .unwrap()
+        .set_default_f32_multi(&[0.92, 0.92, 0.92, 1.])
+        .unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
+    let node = node
+        .setup(|me| {
+            Text::new(
+                me,
+                window_scale.clone(),
+                app.renderer.clone(),
+                i18n_fish.clone(),
+                app.redraw_trigger.clone(),
+            )
+        })
+        .await;
+    info_overlay_node.link(node);
+
+    // Overlay description
+    let node = create_text("info_desc");
+    let desc_h_prop = node.get_property("height").unwrap();
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, INFO_PAD_X).unwrap();
+    let code = cc.compile("INFO_PAD_Y + title_height + INFO_TITLE_DESC_GAP").unwrap();
+    prop.set_default_expr(1, code).unwrap();
+    prop.add_depend(Role::App, &title_h_prop, 0, "title_height");
+    let code = cc.compile("w - INFO_PAD_X * 2").unwrap();
+    prop.set_default_expr(2, code).unwrap();
+    prop.set_default_f32(3, 100.).unwrap();
+    node.get_property("font_size").unwrap().set_default_f32(0, SETTING_EDIT_FONTSIZE).unwrap();
+    node.set_property_str(atom, Role::App, "text", "").unwrap();
+    node.set_property_enum(atom, Role::App, "overflow_wrap", "anywhere").unwrap();
+    node.get_property("text_color")
+        .unwrap()
+        .set_default_f32_multi(&[0.72, 0.72, 0.72, 1.])
+        .unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    let node = node
+        .setup(|me| {
+            Text::new(
+                me,
+                window_scale.clone(),
+                app.renderer.clone(),
+                i18n_fish.clone(),
+                app.redraw_trigger.clone(),
+            )
+        })
+        .await;
+    info_overlay_node.link(node);
+
+    // The overlay height depends on both measured text heights
+    let overlay_rect = info_overlay_node.get_property("rect").unwrap();
+    overlay_rect.add_depend(Role::App, &title_h_prop, 0, "title_height");
+    overlay_rect.add_depend(Role::App, &desc_h_prop, 0, "desc_height");
+
+    // Fade watcher
+    let overlay_is_open = info_overlay_node.get_property("is_open").unwrap();
+    let overlay_is_visible = info_overlay_node.get_property("is_visible").unwrap();
+    let overlay_alpha = info_overlay_node.get_property("alpha").unwrap();
+    let overlay_open_sub = overlay_is_open.subscribe_modify();
+    let redraw = app.redraw_trigger.clone();
+    let dismiss_for_fade = info_dismiss_layer.clone();
+    let fade_task = app.ex.spawn(async move {
+        let steps = 10;
+        let step_ms = 15;
+        loop {
+            let Ok((_, _, guard)) = overlay_open_sub.receive().await else { break };
+            drop(guard);
+
+            if overlay_is_open.get_bool(0).unwrap() {
+                {
+                    let atom = &mut redraw.make_guard(gfxtag!("settings info fade"));
+                    overlay_alpha.set_f32(atom, Role::App, 0, 0.).unwrap();
+                    overlay_is_visible.set_bool(atom, Role::App, 0, true).unwrap();
+                }
+                for i in 1..=steps {
+                    msleep(step_ms).await;
+                    let atom = &mut redraw.make_guard(gfxtag!("settings info fade"));
+                    overlay_alpha.set_f32(atom, Role::App, 0, i as f32 / steps as f32).unwrap();
+                }
+            } else if overlay_is_visible.get_bool(0).unwrap() {
+                let start = overlay_alpha.get_f32(0).unwrap();
+                for i in 1..=steps {
+                    msleep(step_ms).await;
+                    let atom = &mut redraw.make_guard(gfxtag!("settings info fade"));
+                    overlay_alpha
+                        .set_f32(atom, Role::App, 0, start * (1. - i as f32 / steps as f32))
+                        .unwrap();
+                }
+                let atom = &mut redraw.make_guard(gfxtag!("settings info fade"));
+                overlay_is_visible.set_bool(atom, Role::App, 0, false).unwrap();
+                dismiss_for_fade.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+            }
+        }
+    });
+    app.tasks.lock().push(fade_task);
+
+    info_overlay_node
 }
 
 fn spawn_slider_listener(

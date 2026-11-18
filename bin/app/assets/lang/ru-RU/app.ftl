@@ -28,6 +28,43 @@ net-outbound = ИСХОДЯЩИЕ
 settings-title = НАСТРОЙКИ
 settings-search-placeholder = ПОИСК...
 
+# Settings info overlay
+setting-chat-is-enabled-title = Включить чат
+setting-chat-is-enabled-desc =
+    Подключается к сети darkirc и показывает экран чата.
+
+    Когда отключено, экран чата скрыт и плагин не открывает соединений.
+setting-net-transport-title = Транспорт
+setting-net-transport-desc =
+    Как приложение соединяется с узлами darkfi.
+
+    tcp подключается напрямую по TCP с TLS. tor направляет трафик через сеть Tor,
+    скрывая ваш IP-адрес от узлов, с которыми вы общаетесь, ценой дополнительной задержки.
+
+    Изменение действует для новых соединений.
+setting-wallet-tcp-rpc-title = TCP-адрес darkfid
+setting-wallet-tcp-rpc-desc =
+    Адрес JSON-RPC узла darkfid, используемый при транспорте tcp.
+
+    Кошелёк синхронизирует баланс и отправляет транзакции через этот узел.
+setting-wallet-tor-rpc-title = Tor-адрес darkfid
+setting-wallet-tor-rpc-desc =
+    Адрес JSON-RPC узла darkfid, используемый при транспорте tor.
+
+    Кошелёк синхронизирует баланс и отправляет транзакции через этот узел.
+setting-theme-title = Тема
+setting-theme-desc =
+    Цветовая схема и оформление всего приложения.
+
+    Смена темы применяется мгновенно.
+setting-locale-title = Язык
+setting-locale-desc = Язык интерфейса приложения.
+setting-win-scale-title = Масштаб окна
+setting-win-scale-desc = Масштабирует все элементы интерфейса.
+setting-audio-master-volume-title = Общая громкость
+setting-audio-master-volume-desc =
+    Общая громкость звуков и уведомлений приложения, от 0 (тихо) до 100.
+
 # Wallet
 wallet-receive-btn = получить
 wallet-send-btn = отправить

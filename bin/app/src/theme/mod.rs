@@ -32,7 +32,7 @@ use std::sync::{atomic::Ordering, Arc};
 use tracing::{error, info};
 
 use crate::{
-    app::App,
+    app::{schema::settings::ui_consts::INFO_BORDER_W, App},
     error::{Error, Result},
     expr,
     gfx::gfxtag,
@@ -129,6 +129,25 @@ pub fn shared_token_props() -> Vec<Property> {
         color_prop("wallet.tx_status_value_color", [0.5451, 1., 1., 1.]),
         color_prop("wallet.fee_label_color", [1., 1., 1., 1.]),
         color_prop("wallet.fee_value_color", [0.8157, 0.6275, 1., 1.]),
+        shape_prop("settings.info_overlay_shape", {
+            let mut shape = VectorShape::new();
+            shape.add_filled_box(
+                expr::const_f32(0.),
+                expr::const_f32(0.),
+                expr::load_var("w"),
+                expr::load_var("h"),
+                [0.1, 0.14, 0.14, 0.97],
+            );
+            shape.add_outline(
+                expr::const_f32(0.),
+                expr::const_f32(0.),
+                expr::load_var("w"),
+                expr::load_var("h"),
+                INFO_BORDER_W,
+                [0.41, 0.6, 0.65, 1.],
+            );
+            shape
+        }),
     ]
 }
 

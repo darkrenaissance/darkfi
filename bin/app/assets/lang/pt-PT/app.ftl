@@ -28,6 +28,43 @@ net-outbound = SAÍDAS
 settings-title = CONFIGURAÇÕES
 settings-search-placeholder = PESQUISAR...
 
+# Settings info overlay
+setting-chat-is-enabled-title = Ativar chat
+setting-chat-is-enabled-desc =
+    Liga à rede darkirc e mostra o ecrã de chat.
+
+    Quando desativado, o ecrã de chat é ocultado e o plugin não abre ligações.
+setting-net-transport-title = Transporte
+setting-net-transport-desc =
+    Como a app alcança os nós darkfi.
+
+    tcp liga diretamente por TCP com TLS. tor encaminha o tráfego através da rede Tor,
+    ocultando o teu endereço IP aos nós com que falas, ao custo de latência extra.
+
+    A alteração tem efeito para as novas ligações.
+setting-wallet-tcp-rpc-title = Endpoint TCP do darkfid
+setting-wallet-tcp-rpc-desc =
+    Endpoint JSON-RPC do nó darkfid usado quando o transporte é tcp.
+
+    A wallet sincroniza o saldo e envia transações através deste nó.
+setting-wallet-tor-rpc-title = Endpoint Tor do darkfid
+setting-wallet-tor-rpc-desc =
+    Endpoint JSON-RPC do nó darkfid usado quando o transporte é tor.
+
+    A wallet sincroniza o saldo e envia transações através deste nó.
+setting-theme-title = Tema
+setting-theme-desc =
+    Esquema de cores e estilo de toda a app.
+
+    Mudar de tema aplica-se instantaneamente.
+setting-locale-title = Idioma
+setting-locale-desc = Idioma usado em toda a app.
+setting-win-scale-title = Escala da janela
+setting-win-scale-desc = Dimensiona todos os elementos da interface.
+setting-audio-master-volume-title = Volume geral
+setting-audio-master-volume-desc =
+    Volume geral dos sons e notificações da app, de 0 (silêncio) a 100.
+
 # Wallet
 wallet-receive-btn = receber
 wallet-send-btn = enviar

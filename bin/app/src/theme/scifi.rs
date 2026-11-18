@@ -53,7 +53,7 @@ use crate::{
             settings::ui_consts::{
                 BACKARROW_BG_W as SETTINGS_BACKARROW_BG_W,
                 BACKARROW_SCALE as SETTINGS_BACKARROW_SCALE, BACKARROW_X as SETTINGS_BACKARROW_X,
-                BACKARROW_Y as SETTINGS_BACKARROW_Y, SETTING_LABEL_LINESPACE,
+                BACKARROW_Y as SETTINGS_BACKARROW_Y, INFO_BORDER_W, SETTING_LABEL_LINESPACE,
             },
             wallet::data::{
                 AMOUNT_FONTSIZE as WALLET_AMOUNT_FONTSIZE, BACKARROW_BG_W as WALLET_BACKARROW_BG_W,
@@ -290,6 +290,26 @@ async fn scifi_apply(ctx: &ThemeCtx) -> Result<()> {
             ctx.set_touched_color(atom, &prop, rgba!(0x77FFBEff))?;
         }
     }
+
+    ctx.set_shared_token_shape(atom, "settings.info_overlay_shape", {
+        let mut shape = VectorShape::new();
+        shape.add_filled_box(
+            expr::const_f32(0.),
+            expr::const_f32(0.),
+            expr::load_var("w"),
+            expr::load_var("h"),
+            rgba!(0x001A1AB3),
+        );
+        shape.add_outline(
+            expr::const_f32(0.),
+            expr::const_f32(0.),
+            expr::load_var("w"),
+            expr::load_var("h"),
+            INFO_BORDER_W,
+            rgba!(0x00F0FFff),
+        );
+        shape
+    })?;
 
     // Bg for wallet btn to navigate to chat screen
     let node = create_vector_art("chat_btn_bg");

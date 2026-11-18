@@ -28,6 +28,43 @@ net-outbound = SORTANTS
 settings-title = PARAMÈTRES
 settings-search-placeholder = RECHERCHER...
 
+# Settings info overlay
+setting-chat-is-enabled-title = Activer le chat
+setting-chat-is-enabled-desc =
+    Se connecte au réseau darkirc et affiche l'écran de chat.
+
+    Lorsqu'il est désactivé, l'écran de chat est masqué et le plugin n'ouvre aucune connexion.
+setting-net-transport-title = Transport
+setting-net-transport-desc =
+    Comment l'application rejoint les nœuds darkfi.
+
+    tcp se connecte directement en TCP avec TLS. tor achemine le trafic via le réseau Tor,
+    masquant votre adresse IP auprès des nœuds contactés, au prix d'une latence supplémentaire.
+
+    La modification prend effet pour les nouvelles connexions.
+setting-wallet-tcp-rpc-title = Point d'accès TCP darkfid
+setting-wallet-tcp-rpc-desc =
+    Point d'accès JSON-RPC du nœud darkfid utilisé lorsque le transport est tcp.
+
+    Le wallet synchronise son solde et envoie des transactions via ce nœud.
+setting-wallet-tor-rpc-title = Point d'accès Tor darkfid
+setting-wallet-tor-rpc-desc =
+    Point d'accès JSON-RPC du nœud darkfid utilisé lorsque le transport est tor.
+
+    Le wallet synchronise son solde et envoie des transactions via ce nœud.
+setting-theme-title = Thème
+setting-theme-desc =
+    Palette de couleurs et style de toute l'application.
+
+    Le changement de thème s'applique instantanément.
+setting-locale-title = Langue
+setting-locale-desc = Langue utilisée dans toute l'application.
+setting-win-scale-title = Échelle de la fenêtre
+setting-win-scale-desc = Met à l'échelle tous les éléments de l'interface.
+setting-audio-master-volume-title = Volume général
+setting-audio-master-volume-desc =
+    Volume général des sons et notifications de l'application, de 0 (muet) à 100.
+
 # Wallet
 wallet-receive-btn = recevoir
 wallet-send-btn = envoyer
