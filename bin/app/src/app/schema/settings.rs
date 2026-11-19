@@ -32,6 +32,7 @@ use crate::{
         PropertyValue, Role,
     },
     scene::{SceneNode, SceneNodePtr, Slot},
+    setting::{self, SettingSpec, Widget},
     shape,
     theme::wire_color,
     ui::{
@@ -135,63 +136,40 @@ use ui_consts::*;
 struct Setting {
     name: String,
     prop: PropertyPtr,
+    spec: SettingSpec,
 }
 
-struct SliderSpec {
-    min: f32,
-    max: f32,
-    step: f32,
+fn setting_value(prop: &PropertyPtr) -> PropertyValue {
+    prop.get_value(0).unwrap()
 }
 
-// This is temporary. TODO: Unify all settings parameters
-fn slider_spec(setting_name: &str) -> Option<SliderSpec> {
-    match setting_name {
-        "win.scale" => Some(SliderSpec { min: 0.8, max: 1.2, step: 0.02 }),
-        "chat.font_size.mobile" | "chat.font_size.desktop" => {
-            Some(SliderSpec { min: 12., max: 72., step: 1. })
-        }
-        "audio.master_volume" => Some(SliderSpec { min: 0., max: 100., step: 1. }),
-        _ => None,
-    }
-}
-
-impl Setting {
-    fn value_as_string(&self) -> String {
-        match &self.prop.get_value(0).ok().unwrap() {
-            PropertyValue::Str(s) => s.clone(),
-            PropertyValue::Enum(s) => s.clone(),
-            PropertyValue::Uint32(i) => i.to_string(),
-            PropertyValue::Bool(b) => {
-                if *b {
-                    "TRUE".to_string()
-                } else {
-                    "FALSE".to_string()
-                }
+fn value_as_string(val: &PropertyValue) -> String {
+    match val {
+        PropertyValue::Str(s) => s.clone(),
+        PropertyValue::Enum(s) => s.clone(),
+        PropertyValue::Uint32(i) => i.to_string(),
+        PropertyValue::Bool(b) => {
+            if *b {
+                "TRUE".to_string()
+            } else {
+                "FALSE".to_string()
             }
-            PropertyValue::Float32(fl) => fl.to_string(),
-            _ => "unknown".to_string(),
         }
+        PropertyValue::Float32(fl) => fl.to_string(),
+        _ => "unknown".to_string(),
     }
-    fn get_value(&self) -> PropertyValue {
-        self.prop.get_value(0).ok().unwrap()
+}
+
+fn setting_default(prop: &PropertyPtr) -> PropertyValue {
+    let def = prop.defaults.lock().unwrap()[0].clone();
+    match def {
+        PropertyValue::Str(s) if prop.typ == PropertyType::Enum => PropertyValue::Enum(s),
+        v => v,
     }
-    fn get_default(&self) -> PropertyValue {
-        let def = self.prop.defaults.lock().unwrap()[0].clone();
-        match def {
-            PropertyValue::Str(s) if self.prop.typ == PropertyType::Enum => PropertyValue::Enum(s),
-            v => v,
-        }
-    }
-    fn is_default(&self) -> bool {
-        self.get_value() == self.get_default()
-    }
-    fn is_bool(&self) -> bool {
-        matches!(self.get_value(), PropertyValue::Bool(_))
-    }
-    fn reset(&self) {
-        let atom = &mut PropertyAtomicGuard::none();
-        self.prop.set_value(atom, Role::App, 0, self.get_default()).unwrap();
-    }
+}
+
+fn setting_is_default(prop: &PropertyPtr) -> bool {
+    setting_value(prop) == setting_default(prop)
 }
 
 pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
@@ -591,9 +569,14 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
 
     // Get the app settings
     let app_setting_root = app.sg_root.lookup_node("/setting").unwrap();
+
+    // The node's registered specs, keyed by setting name
+    let specs = setting::specs(&app_setting_root);
+
     for prop in app_setting_root.props.iter() {
         let name = prop.name.clone();
-        settings_map.insert(name.clone(), Arc::new(Setting { name, prop: prop.clone() }));
+        let spec = specs.get(&name).copied().unwrap();
+        settings_map.insert(name.clone(), Arc::new(Setting { name, prop: prop.clone(), spec }));
     }
 
     // Get the settings from all plugins
@@ -604,10 +587,12 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             let plugin_children = plugin.get_children();
             let setting_root = plugin_children.iter().find(|node| node.name == "setting");
             if let Some(sroot) = setting_root {
+                let specs = setting::specs(sroot);
                 for prop in sroot.props.iter() {
                     let name = [plugin.name.clone(), prop.name.clone()].join(".");
+                    let spec = specs.get(&prop.name).copied().unwrap();
                     settings_map
-                        .insert(name.clone(), Arc::new(Setting { name, prop: prop.clone() }));
+                        .insert(name.clone(), Arc::new(Setting { name, prop: prop.clone(), spec }));
                 }
             }
         }
@@ -635,8 +620,9 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
     for (row_idx, setting) in settings_map.values().enumerate() {
         let setting_clone = setting.clone();
         let setting_name = setting_clone.name.clone();
-        let is_bool = matches!(setting_clone.get_value(), PropertyValue::Bool(_));
-        let is_enum = setting_clone.prop.typ == PropertyType::Enum;
+        let is_bool = setting.spec.widget == Widget::Toggle;
+        let is_enum = setting.spec.widget == Widget::Dropdown;
+        let is_slider = matches!(setting.spec.widget, Widget::Slider { .. });
 
         setting_y += SETTING_LABEL_LINESPACE;
 
@@ -727,7 +713,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 atom,
                 Role::App,
                 "is_visible",
-                matches!(setting_clone.get_value(), PropertyValue::Bool(false)),
+                matches!(setting_value(&setting_clone.prop), PropertyValue::Bool(false)),
             )
             .unwrap();
 
@@ -790,7 +776,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 atom,
                 Role::App,
                 "is_visible",
-                matches!(setting_clone.get_value(), PropertyValue::Bool(true)),
+                matches!(setting_value(&setting_clone.prop), PropertyValue::Bool(true)),
             )
             .unwrap();
 
@@ -902,7 +888,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             .set_property_f32(atom, Role::App, "font_size", SETTING_LABEL_FONTSIZE)
             .unwrap();
         label_value_node.set_property_str(atom, Role::App, "text", setting_name.clone()).unwrap();
-        if setting.is_default() {
+        if setting_is_default(&setting.prop) {
             label_value_node
                 .get_property("text_color")
                 .unwrap()
@@ -1029,7 +1015,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             editz_text = None;
             let value_prop = setting_clone.prop.clone();
             let items = value_prop.enum_items.clone().unwrap_or_default();
-            let current = match setting_clone.get_value() {
+            let current = match setting_value(&setting_clone.prop) {
                 PropertyValue::Enum(cur) => cur,
                 _ => String::new(),
             };
@@ -1106,17 +1092,23 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             setting_layer_node.push_task(select_task);
         }
 
-        if let Some(spec) = slider_spec(&setting_name) {
+        if let Widget::Slider { min: spec_min, max: spec_max, step: spec_step } =
+            setting_clone.spec.widget
+        {
             let node = create_slider("value_slider");
             node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
-            node.set_property_f32(atom, Role::App, "min", spec.min).unwrap();
-            node.set_property_f32(atom, Role::App, "max", spec.max).unwrap();
-            node.set_property_f32(atom, Role::App, "step", spec.step).unwrap();
+            node.set_property_f32(atom, Role::App, "min", spec_min).unwrap();
+            node.set_property_f32(atom, Role::App, "max", spec_max).unwrap();
+            node.set_property_f32(atom, Role::App, "step", spec_step).unwrap();
             node.set_property_bool(atom, Role::App, "show_stepper", true).unwrap();
 
-            let saved = match setting_clone.get_value() {
-                PropertyValue::Float32(v) if (spec.min..=spec.max).contains(&v) => v,
-                _ => (spec.min + spec.max) / 2.,
+            let saved = match setting_value(&setting_clone.prop) {
+                PropertyValue::Float32(v) if (spec_min..=spec_max).contains(&v) => v,
+                // Fall back to the setting's default, clamped into range
+                _ => match setting_default(&setting_clone.prop) {
+                    PropertyValue::Float32(def) => def.clamp(spec_min, spec_max),
+                    _ => spec_min,
+                },
             };
             node.set_property_f32(atom, Role::App, "value", saved).unwrap();
 
@@ -1146,7 +1138,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             thumb_shape.join(shape::create_circle([0., 0.94, 1., 1.]).scaled(0.65));
             node.set_property_shape(atom, Role::App, "thumb_shape", thumb_shape).unwrap();
 
-            spawn_slider_listener(app, setting.clone(), &setting_layer_node, &node, spec.step);
+            spawn_slider_listener(app, setting.clone(), &setting_layer_node, &node, spec_step);
 
             let node = node
                 .setup(|me| Slider::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
@@ -1182,7 +1174,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     atom,
                     Role::App,
                     "is_visible",
-                    matches!(setting_clone.get_value(), PropertyValue::Bool(false)),
+                    matches!(setting_value(&setting_clone.prop), PropertyValue::Bool(false)),
                 )
                 .unwrap();
 
@@ -1214,7 +1206,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     atom,
                     Role::App,
                     "is_visible",
-                    matches!(setting_clone.get_value(), PropertyValue::Bool(true)),
+                    matches!(setting_value(&setting_clone.prop), PropertyValue::Bool(true)),
                 )
                 .unwrap();
 
@@ -1249,9 +1241,14 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     .set_property_f32(atom, Role::App, "font_size", SETTING_LABEL_FONTSIZE)
                     .unwrap();
                 value_node
-                    .set_property_str(atom, Role::App, "text", setting_clone.value_as_string())
+                    .set_property_str(
+                        atom,
+                        Role::App,
+                        "text",
+                        value_as_string(&setting_value(&setting_clone.prop)),
+                    )
                     .unwrap();
-                if matches!(setting_clone.get_value(), PropertyValue::Bool(false)) {
+                if matches!(setting_value(&setting_clone.prop), PropertyValue::Bool(false)) {
                     value_node
                         .get_property("text_color")
                         .unwrap()
@@ -1278,7 +1275,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     })
                     .await;
                 setting_layer_node.link(node);
-            } else if slider_spec(&setting_name).is_none() {
+            } else if !is_slider {
                 let value_node = create_text("value_label");
                 let prop = value_node.get_property("rect").unwrap();
                 prop.clone()
@@ -1300,7 +1297,12 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     .set_property_f32(atom, Role::App, "font_size", SETTING_LABEL_FONTSIZE)
                     .unwrap();
                 value_node
-                    .set_property_str(atom, Role::App, "text", setting_clone.value_as_string())
+                    .set_property_str(
+                        atom,
+                        Role::App,
+                        "text",
+                        value_as_string(&setting_value(&setting_clone.prop)),
+                    )
                     .unwrap();
                 value_node
                     .get_property("text_color")
@@ -1324,13 +1326,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             }
 
             let node = create_button("selector_btn");
-            node.set_property_bool(
-                atom,
-                Role::App,
-                "is_active",
-                slider_spec(&setting_name).is_none() && !is_enum,
-            )
-            .unwrap();
+            node.set_property_bool(atom, Role::App, "is_active", !is_slider && !is_enum).unwrap();
             let prop = node.get_property("rect").unwrap();
             prop.set_default_expr(0, cc.compile("w * X_RATIO").unwrap()).unwrap();
             prop.set_default_f32(1, 0.).unwrap();
@@ -1362,7 +1358,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     // of the selected setting, if there's one
                     if let Some(node) = old_node.lookup_node("/value_label") {
                         let text = PropertyStr::wrap(&node, Role::App, "text", 0).unwrap();
-                        text.set(atom, &s.value_as_string());
+                        text.set(atom, &value_as_string(&setting_value(&s.prop)));
                     }
 
                     // Hide the selected setting editbox
@@ -1383,8 +1379,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     // Hide conftrm button
                     // (Bool settings don't have a confirm button so we have to check for it to
                     // not panic)
-                    let is_bool =
-                        matches!(lock.clone().unwrap().get_value(), PropertyValue::Bool(_));
+                    let is_bool = lock.clone().unwrap().spec.widget == Widget::Toggle;
                     if !is_bool {
                         old_node
                             .lookup_node("/confirm_btn_bg")
@@ -1407,7 +1402,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     let editbox = setting_root2.lookup_node("/value_label").unwrap();
                     let label_text = PropertyStr::wrap(&editbox, Role::App, "text", 0).unwrap();
 
-                    let value = setting_clone2.get_value();
+                    let value = setting_value(&setting_clone2.prop);
 
                     setting_root2
                         .lookup_node("/value_bg_bool_true")
@@ -1489,7 +1484,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                             atom,
                             Role::App,
                             "text",
-                            setting_clone2.value_as_string(),
+                            value_as_string(&setting_value(&setting_clone2.prop)),
                         )
                         .unwrap();
                     }
@@ -1550,7 +1545,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 .setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
                 .await;
             setting_layer_node.link(node);
-        } else if slider_spec(&setting_name).is_none() {
+        } else if !is_slider {
             let node = create_vector_art("confirm_btn_bg");
             let prop = node.get_property("rect").unwrap();
             prop.set_default_expr(0, cc.compile("w - CONFIRM_X_OFFSET").unwrap()).unwrap();
@@ -1617,7 +1612,8 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
         prop.set_default_f32(1, SETTING_LABEL_LINESPACE / 2.).unwrap();
         prop.set_default_f32(2, 0.).unwrap();
         prop.set_default_f32(3, 0.).unwrap();
-        node.set_property_bool(atom, Role::App, "is_visible", !setting.is_default()).unwrap();
+        node.set_property_bool(atom, Role::App, "is_visible", !setting_is_default(&setting.prop))
+            .unwrap();
         node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
 
         let shape = shape::create_reset([0., 0.94, 1., 1.]).scaled(10.);
@@ -1628,7 +1624,8 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
         setting_layer_node.link(node);
 
         let node = create_button("reset_btn");
-        node.set_property_bool(atom, Role::App, "is_active", !setting.is_default()).unwrap();
+        node.set_property_bool(atom, Role::App, "is_active", !setting_is_default(&setting.prop))
+            .unwrap();
         let prop = node.get_property("rect").unwrap();
         prop.set_default_expr(
             0,
@@ -1656,13 +1653,16 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             let listen_click = app.ex.spawn(async move {
                 while let Ok(_) = recvr.recv().await {
                     info!("reset clicked");
-                    setting2.reset();
 
                     let atom = &mut PropertyAtomicGuard::none();
+                    setting2
+                        .prop
+                        .set_value(atom, Role::App, 0, setting_default(&setting2.prop))
+                        .unwrap();
 
-                    if setting2.is_bool() {
+                    if setting2.spec.widget == Widget::Toggle {
                         refresh_bool_row(&setting2, &sg_root2, atom);
-                    } else if slider_spec(&setting2.name).is_some() {
+                    } else if matches!(setting2.spec.widget, Widget::Slider { .. }) {
                         reset_slider_row(&setting2, &sg_root2, atom);
                     }
 
@@ -1670,7 +1670,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     // of the selected setting, if there's one
                     if let Some(node) = sg_root2.lookup_node("/value_label") {
                         let text = PropertyStr::wrap(&node, Role::App, "text", 0).unwrap();
-                        text.set(atom, setting2.value_as_string());
+                        text.set(atom, value_as_string(&setting_value(&setting2.prop)));
                     }
 
                     if let Some(node) = sg_root2.lookup_node("/value_dropdown") {
@@ -1678,8 +1678,13 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                     }
 
                     if let Some(node) = sg_root2.lookup_node("/value_editbox") {
-                        node.set_property_str(atom, Role::App, "text", setting2.value_as_string())
-                            .unwrap();
+                        node.set_property_str(
+                            atom,
+                            Role::App,
+                            "text",
+                            value_as_string(&setting_value(&setting2.prop)),
+                        )
+                        .unwrap();
                     }
 
                     update_setting(
@@ -1723,15 +1728,20 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 for (name, setting) in settings_map2.iter() {
                     let path = format!("/window/content/settings_layer/settings/{name}");
                     let Some(row) = sg_root2.lookup_node(&path) else { continue };
-                    if setting.is_bool() {
+                    if setting.spec.widget == Widget::Toggle {
                         refresh_bool_row(setting, &row, atom);
-                    } else if slider_spec(name).is_some() {
+                    } else if matches!(setting.spec.widget, Widget::Slider { .. }) {
                         sync_slider_row(&row, setting, atom);
                     } else if let Some(dropdown) = row.lookup_node("/value_dropdown") {
                         sync_dropdown(&dropdown, setting, atom);
                     } else if let Some(label) = row.lookup_node("/value_label") {
                         label
-                            .set_property_str(atom, Role::App, "text", setting.value_as_string())
+                            .set_property_str(
+                                atom,
+                                Role::App,
+                                "text",
+                                value_as_string(&setting_value(&setting.prop)),
+                            )
                             .unwrap();
                     }
                     refresh_setting(setting.clone(), row);
@@ -1784,7 +1794,7 @@ fn spawn_slider_listener(
 
 fn sync_dropdown(dropdown: &SceneNodePtr, setting: &Setting, atom: &mut PropertyAtomicGuard) {
     let items = setting.prop.enum_items.clone().unwrap_or_default();
-    let current = match setting.get_value() {
+    let current = match setting_value(&setting.prop) {
         PropertyValue::Enum(cur) => cur,
         _ => return,
     };
@@ -1803,10 +1813,14 @@ fn decode_selection_payload(data: &[u8]) -> Option<(u32, String)> {
 }
 
 fn sync_slider_row(row_root: &SceneNodePtr, setting: &Setting, atom: &mut PropertyAtomicGuard) {
-    let Some(spec) = slider_spec(&setting.name) else { return };
-    let val = match setting.get_value() {
-        PropertyValue::Float32(v) => v.clamp(spec.min, spec.max),
-        _ => (spec.min + spec.max) / 2.,
+    let Widget::Slider { min, max, .. } = setting.spec.widget else { unreachable!() };
+    let val = match setting_value(&setting.prop) {
+        PropertyValue::Float32(v) => v.clamp(min, max),
+        // Fall back to the setting's default, clamped into range
+        _ => match setting_default(&setting.prop) {
+            PropertyValue::Float32(def) => def.clamp(min, max),
+            _ => min,
+        },
     };
     if let Some(slider) = row_root.lookup_node("/value_slider") {
         slider.set_property_f32(atom, Role::App, "value", val).unwrap();
@@ -1814,17 +1828,17 @@ fn sync_slider_row(row_root: &SceneNodePtr, setting: &Setting, atom: &mut Proper
 }
 
 fn reset_slider_row(setting: &Setting, row_root: &SceneNodePtr, atom: &mut PropertyAtomicGuard) {
-    let Some(spec) = slider_spec(&setting.name) else { return };
-    let def = match setting.get_default() {
-        PropertyValue::Float32(v) => v.clamp(spec.min, spec.max),
-        _ => (spec.min + spec.max) / 2.,
+    let Widget::Slider { min, max, .. } = setting.spec.widget else { unreachable!() };
+    let def = match setting_default(&setting.prop) {
+        PropertyValue::Float32(v) => v.clamp(min, max),
+        _ => min,
     };
     if let Some(slider) = row_root.lookup_node("/value_slider") {
         slider.set_property_f32(atom, Role::App, "value", def).unwrap();
     }
 }
 fn refresh_bool_row(setting: &Setting, sn: &SceneNodePtr, atom: &mut PropertyAtomicGuard) {
-    let on = matches!(setting.get_value(), PropertyValue::Bool(true));
+    let on = matches!(setting_value(&setting.prop), PropertyValue::Bool(true));
     sn.lookup_node("/value_bg_bool_true")
         .unwrap()
         .set_property_bool(atom, Role::App, "is_visible", on)
@@ -1842,7 +1856,9 @@ fn refresh_bool_row(setting: &Setting, sn: &SceneNodePtr, atom: &mut PropertyAto
         .set_property_bool(atom, Role::App, "is_visible", !on)
         .unwrap();
     let label = sn.lookup_node("/value_label").unwrap();
-    label.set_property_str(atom, Role::App, "text", setting.value_as_string()).unwrap();
+    label
+        .set_property_str(atom, Role::App, "text", value_as_string(&setting_value(&setting.prop)))
+        .unwrap();
     let prop = label.get_property("text_color").unwrap();
     let color = if on { [0., 0.94, 1., 1.] } else { [0.9, 0.4, 0.4, 1.] };
     for (i, c) in color.iter().enumerate() {
@@ -1854,7 +1870,7 @@ fn refresh_setting(setting: Arc<Setting>, sn: SceneNodePtr) {
     let atom = &mut PropertyAtomicGuard::none();
 
     let node = sn.lookup_node("/key_label").unwrap();
-    if setting.clone().is_default() {
+    if setting_is_default(&setting.prop) {
         let prop = node.get_property("text_color").unwrap();
         prop.set_f32(atom, Role::App, 0, 0.65).unwrap();
         prop.set_f32(atom, Role::App, 1, 0.87).unwrap();
@@ -1868,9 +1884,11 @@ fn refresh_setting(setting: Arc<Setting>, sn: SceneNodePtr) {
     }
 
     let node = sn.lookup_node("/reset_btn_bg").unwrap();
-    node.set_property_bool(atom, Role::App, "is_visible", !setting.clone().is_default()).unwrap();
+    node.set_property_bool(atom, Role::App, "is_visible", !setting_is_default(&setting.prop))
+        .unwrap();
     let node = sn.lookup_node("/reset_btn").unwrap();
-    node.set_property_bool(atom, Role::App, "is_active", !setting.clone().is_default()).unwrap();
+    node.set_property_bool(atom, Role::App, "is_active", !setting_is_default(&setting.prop))
+        .unwrap();
 }
 
 async fn update_setting(
@@ -1895,7 +1913,7 @@ async fn update_setting(
     // Re-enable the selector button so the row can be selected again.
     // Slider rows are excluded: they have no "/value_label" for
     // select() to unwrap.
-    if slider_spec(&setting.name).is_none() {
+    if !matches!(setting.spec.widget, Widget::Slider { .. }) {
         // Enum rows have no selector button, and bool rows keep theirs
         // always active, so the lookup is skipped or a no-op for them
         if let Some(node) = sn.lookup_node("/selector_btn") {
@@ -1905,7 +1923,7 @@ async fn update_setting(
 
     let Some(value_str) = edited_text else { return };
 
-    match &setting.get_value() {
+    match &setting_value(&setting.prop) {
         PropertyValue::Uint32(_) => {
             let parsed = value_str.parse::<u32>();
             if let Ok(value) = parsed {

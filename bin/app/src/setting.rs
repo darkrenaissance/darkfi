@@ -16,12 +16,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::{
-    io::Cursor,
-    sync::{Arc, Mutex as SyncMutex},
-};
+use std::{collections::BTreeMap, io::Cursor, sync::Arc};
 
 use darkfi_serial::{Decodable, Encodable};
+use parking_lot::Mutex as SyncMutex;
 
 use crate::{
     db::AppDbPtr,
@@ -30,7 +28,7 @@ use crate::{
         Property, PropertyAtomicGuard, PropertyPermission, PropertyPtr, PropertySubType,
         PropertyType, PropertyValue, Role,
     },
-    scene::{CallArgType, Pimpl, SceneNode, SceneNodeType, SceneNodeWeak},
+    scene::{Pimpl, SceneNode, SceneNodePtr, SceneNodeType, SceneNodeWeak},
     theme, ExecutorPtr,
 };
 
@@ -55,8 +53,31 @@ const DARKFID_ENDPOINT_TCP: &str = "tcp+tls://node0.testnet.dark.fi:18345";
 /// TODO: replace with the real darkfid tor endpoint
 const DARKFID_ENDPOINT_TOR: &str = "tor://darkfid-tor-placeholder.onion:18345";
 
-pub fn create_setting(name: &str) -> SceneNode {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Widget {
+    Toggle,
+    Dropdown,
+    Input,
+    Slider { min: f32, max: f32, step: f32 },
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SettingSpec {
+    pub widget: Widget,
+    pub title: Option<&'static str>,
+    pub desc: Option<&'static str>,
+}
+
+pub fn specs(node: &SceneNodePtr) -> BTreeMap<String, SettingSpec> {
+    match node.pimpl() {
+        Pimpl::Setting(settings) => settings.specs.lock().clone(),
+        _ => panic!("`{}`: node without Setting pimpl", node.name),
+    }
+}
+
+pub fn create_setting(name: &str) -> (SceneNode, BTreeMap<String, SettingSpec>) {
     let mut node = SceneNode::new(name, SceneNodeType::Setting);
+    let mut specs = BTreeMap::new();
 
     let mut prop = Property::new(
         "chat.is_enabled",
@@ -65,6 +86,14 @@ pub fn create_setting(name: &str) -> SceneNode {
         PropertyPermission::default(),
     );
     prop.set_defaults_bool(vec![true]).unwrap();
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Toggle,
+            title: Some("setting-chat-is-enabled-title"),
+            desc: Some("setting-chat-is-enabled-desc"),
+        },
+    );
     node.add_property(prop).unwrap();
 
     let mut prop = Property::new(
@@ -75,6 +104,14 @@ pub fn create_setting(name: &str) -> SceneNode {
     );
     prop.set_enum_items(vec!["tcp", "tor"]).unwrap();
     prop.set_default_enum(0, "tcp").unwrap();
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Dropdown,
+            title: Some("setting-net-transport-title"),
+            desc: Some("setting-net-transport-desc"),
+        },
+    );
     node.add_property(prop).unwrap();
 
     let mut prop = Property::new(
@@ -84,6 +121,14 @@ pub fn create_setting(name: &str) -> SceneNode {
         PropertyPermission::default(),
     );
     prop.set_defaults_str(vec![DARKFID_ENDPOINT_TCP.to_string()]).unwrap();
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Input,
+            title: Some("setting-wallet-tcp-rpc-title"),
+            desc: Some("setting-wallet-tcp-rpc-desc"),
+        },
+    );
     node.add_property(prop).unwrap();
 
     let mut prop = Property::new(
@@ -93,6 +138,14 @@ pub fn create_setting(name: &str) -> SceneNode {
         PropertyPermission::default(),
     );
     prop.set_defaults_str(vec![DARKFID_ENDPOINT_TOR.to_string()]).unwrap();
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Input,
+            title: Some("setting-wallet-tor-rpc-title"),
+            desc: Some("setting-wallet-tor-rpc-desc"),
+        },
+    );
     node.add_property(prop).unwrap();
 
     let mut prop = Property::new(
@@ -105,6 +158,32 @@ pub fn create_setting(name: &str) -> SceneNode {
     // Default scifi: the shipped look. A proper Enum variant default
     // (set_default_enum), unlike the Str-on-Enum latent mismatch above.
     prop.set_default_enum(0, theme::DEFAULT_THEME).unwrap();
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Dropdown,
+            title: Some("setting-theme-title"),
+            desc: Some("setting-theme-desc"),
+        },
+    );
+    node.add_property(prop).unwrap();
+
+    let mut prop = Property::new(
+        "locale",
+        PropertyType::Enum,
+        PropertySubType::Null,
+        PropertyPermission::default(),
+    );
+    prop.set_enum_items(vec!["en-US", "es-ES", "fr-FR", "pt-PT", "ru-RU", "zh-CN"]).unwrap();
+    prop.set_default_enum(0, "en-US").unwrap();
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Dropdown,
+            title: Some("setting-locale-title"),
+            desc: Some("setting-locale-desc"),
+        },
+    );
     node.add_property(prop).unwrap();
 
     let mut prop = Property::new(
@@ -115,6 +194,14 @@ pub fn create_setting(name: &str) -> SceneNode {
     );
     prop.set_defaults_f32(vec![1.]).unwrap();
     prop.set_range_f32(0., f32::MAX);
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Slider { min: 0.8, max: 1.2, step: 0.02 },
+            title: Some("setting-win-scale-title"),
+            desc: Some("setting-win-scale-desc"),
+        },
+    );
     node.add_property(prop).unwrap();
 
     let mut prop = Property::new(
@@ -123,30 +210,53 @@ pub fn create_setting(name: &str) -> SceneNode {
         PropertySubType::Null,
         PropertyPermission::default(),
     );
-    prop.set_ui_text("Master Volume", "Master volume of the app");
     prop.set_defaults_f32(vec![100.]).unwrap();
     prop.set_range_f32(0., 100.);
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Slider { min: 0., max: 100., step: 1. },
+            title: Some("setting-audio-master-volume-title"),
+            desc: Some("setting-audio-master-volume-desc"),
+        },
+    );
     node.add_property(prop).unwrap();
 
-    node.add_method(
-        "search",
-        vec![("filter", "Filter string to search keys", CallArgType::Str)],
-        None,
-    )
-    .unwrap();
+    (node, specs)
+}
 
-    node
+pub fn add_specs(node: &SceneNodePtr, specs: BTreeMap<String, SettingSpec>) {
+    let Pimpl::Setting(settings) = node.pimpl() else {
+        panic!("`{}`: node without Setting pimpl", node.name);
+    };
+
+    for (name, spec) in specs {
+        settings.add_spec(&name, spec);
+    }
+    for prop in &node.props {
+        assert!(
+            settings.specs.lock().contains_key(&prop.name),
+            "setting `{}`: no registered spec",
+            prop.name,
+        );
+    }
 }
 
 pub type SettingPtr = Arc<Setting>;
 
 pub struct Setting {
+    specs: SyncMutex<BTreeMap<String, SettingSpec>>,
     tasks: SyncMutex<Vec<smol::Task<()>>>,
 }
 
 impl Setting {
     pub async fn new(node: SceneNodeWeak, app_db: AppDbPtr, ex: ExecutorPtr) -> Pimpl {
         let node_ref = node.upgrade().unwrap();
+
+        let setting = Arc::new(Self {
+            specs: SyncMutex::new(BTreeMap::new()),
+            tasks: SyncMutex::new(vec![]),
+        });
 
         // Load any persisted properties from the db in a fail-safe way
         let rows = match app_db.settings_all().await {
@@ -166,8 +276,6 @@ impl Setting {
             }
         }
 
-        // Spawn tasks persisting our properties to the db when they change.
-        let mut tasks = vec![];
         for prop in &node_ref.props {
             let app_db2 = app_db.clone();
             let prop2 = prop.clone();
@@ -177,10 +285,10 @@ impl Setting {
                     Self::save_prop(&prop2, &app_db2).await.unwrap();
                 }
             });
-            tasks.push(task);
+            setting.tasks.lock().push(task);
         }
 
-        Pimpl::Setting(Arc::new(Self { tasks: SyncMutex::new(tasks) }))
+        Pimpl::Setting(setting)
     }
 
     /// Persist the state of a property: one row per set index keyed by
@@ -223,6 +331,10 @@ impl Setting {
         }
 
         Ok(())
+    }
+
+    pub fn add_spec(&self, name: &str, spec: SettingSpec) {
+        self.specs.lock().insert(name.to_string(), spec);
     }
 
     /// Restore the value of a property at `idx` previously written by
@@ -292,6 +404,6 @@ impl Setting {
 
 impl Drop for Setting {
     fn drop(&mut self) {
-        self.tasks.lock().unwrap().clear();
+        self.tasks.lock().clear();
     }
 }

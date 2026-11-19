@@ -32,7 +32,7 @@ use crate::{
     gfx::{EpochIndex, GraphicsEventPublisherPtr, Renderer},
     prop::{PropertyAtomicGuard, PropertyFloat32, Role},
     scene::{Pimpl, SceneNodePtr},
-    setting::{create_setting, Setting},
+    setting::{add_specs, create_setting, Setting},
     sfx, theme,
     ui::{RedrawTrigger, Window},
     util::i18n::I18nBabelFish,
@@ -115,8 +115,9 @@ impl App {
 
         let ex = self.ex.clone();
         let app_db2 = app_db.clone();
-        let setting = create_setting("setting");
+        let (setting, specs) = create_setting("setting");
         let setting = setting.setup(|me| async move { Setting::new(me, app_db2, ex).await }).await;
+        add_specs(&setting, specs);
         self.sg_root.link(setting);
 
         let i18n_fish = self.setup_locale();
