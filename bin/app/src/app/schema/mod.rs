@@ -675,7 +675,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, 1000.).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, MAIN_MENU_LABEL_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "THEME").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-theme").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&rgba!(0x77FFBEff)).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
@@ -994,7 +994,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, 1000.).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, MAIN_MENU_LABEL_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "about").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-about").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&rgba!(0x14AEB8ff)).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
@@ -1020,7 +1020,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, 1000.).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, MAIN_MENU_LABEL_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "exit app").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-exit-app").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&rgba!(0xFF284Eff)).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
@@ -1442,7 +1442,7 @@ pub async fn make(
                     .unwrap();
                 let chat_is_enabled =
                     setting_node.get_property("chat.is_enabled").unwrap().get_bool(0).unwrap();
-                let toggle_text = if chat_is_enabled { "on" } else { "off" };
+                let toggle_text = if chat_is_enabled { "net-on" } else { "net-off" };
                 overlay
                     .lookup_node("/toggle_label")
                     .unwrap()
@@ -1757,7 +1757,7 @@ pub async fn make(
         .unwrap()
         .set_default_f32(0, NETSTAT_OVERLAY_BTN_FONTSIZE)
         .unwrap();
-    node.set_property_str(atom, Role::App, "text", "P2P").unwrap();
+    node.set_property_str(atom, Role::App, "text", "net-p2p").unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "left").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[0.47, 1., 0.75, 1.]).unwrap();
@@ -1786,7 +1786,7 @@ pub async fn make(
         .unwrap()
         .set_default_f32(0, NETSTAT_OVERLAY_BTN_FONTSIZE)
         .unwrap();
-    node.set_property_str(atom, Role::App, "text", "on").unwrap();
+    node.set_property_str(atom, Role::App, "text", "net-on").unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "center").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[0.08, 0.68, 0.72, 1.]).unwrap();
@@ -1806,7 +1806,7 @@ pub async fn make(
     let setting_node = app.sg_root.lookup_node("/setting").unwrap();
     let chat_is_enabled = setting_node.get_property("chat.is_enabled").unwrap();
     if !chat_is_enabled.get_bool(0).unwrap() {
-        toggle_text.set(atom, "off");
+        toggle_text.set(atom, "net-off");
     }
     overlay_node.link(node);
 
@@ -1829,9 +1829,9 @@ pub async fn make(
             i!("toggle_p2p from {is_enabled} to {}", !is_enabled);
             let atom = &mut redraw.make_guard(gfxtag!("toggle_p2p"));
             if is_enabled {
-                toggle_text.set(atom, "off");
+                toggle_text.set(atom, "net-off");
             } else {
-                toggle_text.set(atom, "on");
+                toggle_text.set(atom, "net-on");
             }
             chat_is_enabled.set_bool(atom, Role::User, 0, !is_enabled).unwrap();
         }
@@ -1851,7 +1851,7 @@ pub async fn make(
         .unwrap()
         .set_default_f32(0, NETSTAT_OVERLAY_BTN_FONTSIZE)
         .unwrap();
-    node.set_property_str(atom, Role::App, "text", "Transport").unwrap();
+    node.set_property_str(atom, Role::App, "text", "net-transport").unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "left").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[0.47, 1., 0.75, 1.]).unwrap();
@@ -2000,7 +2000,7 @@ pub async fn make(
         .unwrap()
         .set_default_f32(0, NETSTAT_OVERLAY_BTN_FONTSIZE)
         .unwrap();
-    node.set_property_str(atom, Role::App, "text", "OUTBOUND").unwrap();
+    node.set_property_str(atom, Role::App, "text", "net-outbound").unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "left").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[0.47, 1., 0.75, 1.]).unwrap();

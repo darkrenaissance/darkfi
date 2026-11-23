@@ -590,7 +590,7 @@ pub async fn make(
     }
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, LABEL_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "CHANNELS").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-channels-title").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[COLOR_MINT[0], COLOR_MINT[1], COLOR_MINT[2], COLOR_MINT[3]])
         .unwrap();
@@ -679,7 +679,7 @@ pub async fn make(
     }
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, LABEL_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "CONTACTS").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-contacts-title").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[
         COLOR_INACTIVE[0],
@@ -746,7 +746,8 @@ pub async fn make(
     wire_color(&node, "action_fg_color", &theme, "edit.action_fg_color").unwrap();
     wire_color(&node, "action_bg_color", &theme, "edit.action_bg_color").unwrap();
 
-    node.set_property_str(atom, Role::App, "placeholder_text", "#NAME").unwrap();
+    node.set_property_str(atom, Role::App, "placeholder_text", "menu-channel-name-placeholder")
+        .unwrap();
     let prop = node.get_property("placeholder_color").unwrap();
     prop.set_default_f32_multi(&[
         COLOR_MINT_OP[0],
@@ -762,6 +763,7 @@ pub async fn make(
                 me,
                 window_scale.clone(),
                 app.renderer.clone(),
+                i18n_fish.clone(),
                 app.redraw_trigger.clone(),
                 BaseEditType::SingleLine,
                 app.ex.clone(),
@@ -861,7 +863,8 @@ pub async fn make(
     wire_color(&node, "action_fg_color", &theme, "edit.action_fg_color").unwrap();
     wire_color(&node, "action_bg_color", &theme, "edit.action_bg_color").unwrap();
 
-    node.set_property_str(atom, Role::App, "placeholder_text", "KEY (OPTIONAL)").unwrap();
+    node.set_property_str(atom, Role::App, "placeholder_text", "menu-channel-key-placeholder")
+        .unwrap();
     let prop = node.get_property("placeholder_color").unwrap();
     prop.set_default_f32_multi(&[
         COLOR_MINT_OP[0],
@@ -877,6 +880,7 @@ pub async fn make(
                 me,
                 window_scale.clone(),
                 app.renderer.clone(),
+                i18n_fish.clone(),
                 app.redraw_trigger.clone(),
                 BaseEditType::SingleLine,
                 app.ex.clone(),
@@ -1081,10 +1085,9 @@ pub async fn make(
     prop.set_default_f32(3, CHATEDIT_HEIGHT).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BTN_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "add channel").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-add-channel").unwrap();
     let prop = node.get_property("text_align").unwrap();
     prop.set_enum(atom, Role::App, 0, "center").unwrap();
-    node.set_property_bool(atom, Role::App, "use_i18n", false).unwrap();
 
     let prop = node.get_property("text_color").unwrap();
     // The add buttons start greyed out until name and key are valid; the
@@ -1198,10 +1201,9 @@ pub async fn make(
     prop.set_default_f32(3, CHATEDIT_HEIGHT).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BTN_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "generate key").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-generate-key").unwrap();
     let prop = node.get_property("text_align").unwrap();
     prop.set_enum(atom, Role::App, 0, "center").unwrap();
-    node.set_property_bool(atom, Role::App, "use_i18n", false).unwrap();
 
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[COLOR_CYAN[0], COLOR_CYAN[1], COLOR_CYAN[2], COLOR_CYAN[3]])

@@ -201,13 +201,11 @@ impl TextScramble {
     }
 
     fn translated_target(text: &str, use_i18n: &PropertyBool, i18n_fish: &I18nBabelFish) -> String {
-        if use_i18n.get() {
-            if let Some(trans) = i18n_fish.tr(text) {
-                return trans
-            }
-            return format!("tr err: {}", text)
+        if use_i18n.get() && !text.is_empty() {
+            i18n_fish.tr(text).unwrap_or_else(|| text.to_string())
+        } else {
+            text.to_string()
         }
-        text.to_string()
     }
 
     /// Throw away the current solve state and rescramble from the target text
@@ -423,6 +421,8 @@ impl UIObject for TextScramble {
 
     fn set_i18n(&self, i18n_fish: &I18nBabelFish) {
         self.i18n_fish.set(i18n_fish);
+        self.draw_cache.clear();
+        self.reset_scramble();
     }
 }
 

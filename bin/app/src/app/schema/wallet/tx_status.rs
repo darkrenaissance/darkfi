@@ -170,7 +170,7 @@ pub async fn make(
     prop.set_default_f32(3, BASE_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BASE_FONTSIZE).unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "center").unwrap();
-    node.set_property_str(atom, Role::App, "text", "Transaction in process...").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-tx-in-process").unwrap();
     // Class wiring: the status headline follows the shared wallet text token
     let theme = app.sg_root.lookup_node("/theme").unwrap();
     wire_color(&node, "text_color", &theme, "wallet.text_color").unwrap();
@@ -228,7 +228,7 @@ pub async fn make(
     prop.set_default_expr(2, expr::load_var("w")).unwrap();
     prop.set_default_f32(3, BASE_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BASE_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "Sending").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-tx-sending").unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "center").unwrap();
     // Class wiring: the action text follows the shared wallet text token
     wire_color(&node, "text_color", &theme, "wallet.text_color").unwrap();
@@ -282,7 +282,7 @@ pub async fn make(
     prop.set_default_expr(2, expr::load_var("w")).unwrap();
     prop.set_default_f32(3, BASE_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BASE_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "to").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-tx-to").unwrap();
     node.set_property_enum(atom, Role::App, "text_align", "center").unwrap();
     // Class wiring: the "to" label follows the shared wallet text token
     wire_color(&node, "text_color", &theme, "wallet.text_color").unwrap();
@@ -402,7 +402,7 @@ pub async fn make(
         &tx_status_layer,
         "close_btn",
         &mut cc,
-        Some("close"),
+        Some("wallet-close"),
         &window_scale,
         i18n_fish,
     )
@@ -529,9 +529,9 @@ pub async fn make(
 
                 // Update headline text + color
                 let (headline, headline_color) = match status.as_str() {
-                    "confirmed" => ("Transaction successful", COLOR_GREEN),
-                    "error" => ("Transaction failed", COLOR_RED),
-                    _ => ("Transaction in process...", [0.5725, 1., 0.898, 1.]),
+                    "confirmed" => ("wallet-tx-confirmed", COLOR_GREEN),
+                    "error" => ("wallet-tx-failed", COLOR_RED),
+                    _ => ("wallet-tx-in-process", [0.5725, 1., 0.898, 1.]),
                 };
                 status_node.set_property_str(atom, Role::App, "text", headline).unwrap();
                 let prop = status_node.get_property("text_color").unwrap();
@@ -541,9 +541,9 @@ pub async fn make(
 
                 // Update action text
                 let text = match status.as_str() {
-                    "confirmed" => "Sent",
-                    "error" => "Failed to send",
-                    _ => "Sending",
+                    "confirmed" => "wallet-tx-sent",
+                    "error" => "wallet-tx-failed-to-send",
+                    _ => "wallet-tx-sending",
                 };
                 action_node.set_property_str(atom, Role::App, "text", text).unwrap();
             }

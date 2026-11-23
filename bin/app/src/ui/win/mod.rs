@@ -30,7 +30,7 @@ use crate::{
         Rectangle, RenderApi, Renderer,
     },
     prop::{
-        BatchGuardPtr, PropertyAtomicGuard, PropertyDimension, PropertyFloat32, PropertyStr, Role,
+        BatchGuardPtr, PropertyAtomicGuard, PropertyDimension, PropertyEnum, PropertyFloat32, Role,
     },
     scene::{Pimpl, SceneNodePtr, SceneNodeWeak},
     util::i18n::I18nBabelFish,
@@ -48,6 +48,7 @@ use super::{
 macro_rules! i { ($($arg:tt)*) => { info!(target: "ui::window", $($arg)*); } }
 macro_rules! d { ($($arg:tt)*) => { debug!(target: "ui::window", $($arg)*); } }
 macro_rules! t { ($($arg:tt)*) => { trace!(target: "ui::window", $($arg)*); } }
+macro_rules! e { ($($arg:tt)*) => { error!(target: "ui::window", $($arg)*); } }
 
 #[cfg(feature = "emulate-android")]
 const EMULATE_TOUCH: bool = true;
@@ -63,7 +64,7 @@ pub struct Window {
     i18n_fish: I18nBabelFish,
     tasks: SyncMutex<Vec<smol::Task<()>>>,
 
-    locale: PropertyStr,
+    locale: PropertyEnum,
     screen_size: PropertyDimension,
     scale: PropertyFloat32,
     #[cfg(target_os = "android")]
@@ -80,6 +81,7 @@ impl Window {
     pub async fn new(
         node: SceneNodeWeak,
         scale: PropertyFloat32,
+        locale: PropertyEnum,
         renderer: Renderer,
         i18n_fish: I18nBabelFish,
         ex: ExecutorPtr,
@@ -87,7 +89,6 @@ impl Window {
         redraw_rx: async_channel::Receiver<()>,
     ) -> Pimpl {
         let node_ref = &node.upgrade().unwrap();
-        let locale = PropertyStr::wrap(node_ref, Role::Internal, "locale", 0).unwrap();
         let screen_size = PropertyDimension::wrap(node_ref, Role::Internal, "screen_size").unwrap();
 
         let gesture_session = GestureSession::new(node.clone(), ex);
@@ -542,19 +543,16 @@ impl Window {
     }
 
     async fn reload_locale(&self, atom: &mut PropertyAtomicGuard) {
-        /*
-        let i18n_src = indoc::indoc! {"
-            hello-world = Hello, world!
-            channels-label = KANALLAR
-        "}
-        .to_owned();
-        */
-
         let locale = self.locale.get();
-        let i18n_src = read_locale_ftl(&locale);
+        let i18n_src = match read_locale_ftl(&locale) {
+            Ok(i18n_src) => i18n_src,
+            Err(e) => {
+                e!("FTL for locale '{locale}' not found ({e}); keeping the current language");
+                return;
+            }
+        };
         i!("Changed locale to: {locale}");
         i!("loaded {i18n_src}");
-        assert_eq!(locale, "tr");
         let i18n_fish = I18nBabelFish::new(i18n_src, &locale);
         self.i18n_fish.set(&i18n_fish);
         for child in self.get_children() {

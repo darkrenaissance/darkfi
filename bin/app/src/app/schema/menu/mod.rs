@@ -256,8 +256,7 @@ pub async fn make(
     prop.set_default_f32(3, 200.).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, CHANNEL_LABEL_FONTSIZE).unwrap();
-    node.set_property_bool(atom, Role::App, "use_i18n", true).unwrap();
-    node.set_property_str(atom, Role::App, "text", "channels-label").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-channels-title").unwrap();
     //node.set_property_str(atom, Role::App, "text", "anon1").unwrap();
     //node.set_property_bool(atom, Role::App, "debug", true).unwrap();
     let prop = node.get_property("text_color").unwrap();

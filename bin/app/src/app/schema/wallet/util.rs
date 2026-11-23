@@ -21,6 +21,7 @@ use darkfi_money_contract::model::TokenId;
 use darkfi_sdk::crypto::keypair::Address;
 use darkfi_serial::Decodable;
 
+use fluent::FluentArgs;
 use futures::FutureExt;
 use smol::channel::unbounded;
 
@@ -89,6 +90,7 @@ pub async fn update_amount_screen(
     amount_input_node: &SceneNodePtr,
     token_node: &SceneNodePtr,
     available_balance_node: Option<&SceneNodePtr>,
+    i18n_fish: &I18nBabelFish,
     left_pad: f32,
 ) -> u64 {
     let mut cc = expr::Compiler::new();
@@ -137,9 +139,12 @@ pub async fn update_amount_screen(
     let balance = get_balance(sg_root, token_id).await;
     if let Some(available_balance_node) = available_balance_node {
         let available_balance = encode_base10(balance, BALANCE_BASE10_DECIMALS);
-        available_balance_node
-            .set_property_str(atom, Role::App, "text", format!("{available_balance} available"))
-            .unwrap();
+        let mut args = FluentArgs::new();
+        args.set("amount", available_balance.clone());
+        let text = i18n_fish
+            .tr_with("wallet-available", &args)
+            .unwrap_or_else(|| format!("{available_balance} available"));
+        available_balance_node.set_property_str(atom, Role::App, "text", text).unwrap();
     }
 
     balance

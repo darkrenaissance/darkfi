@@ -298,7 +298,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
     node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
     prop.set_default_f32(1, SETTING_TITLE_Y).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, SETTING_TITLE_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "SETTINGS").unwrap();
+    node.set_property_str(atom, Role::App, "text", "settings-title").unwrap();
     // Class wiring: the settings title follows the shared text token.
     let theme = app.sg_root.lookup_node("/theme").unwrap();
     wire_color(&node, "text_color", &theme, "text_color").unwrap();
@@ -357,7 +357,9 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
         .unwrap()
         .set_default_f32(0, SEARCH_INPUT_BASELINE)
         .unwrap();
-    editbox_node.set_property_str(atom, Role::App, "placeholder_text", "SEARCH...").unwrap();
+    editbox_node
+        .set_property_str(atom, Role::App, "placeholder_text", "settings-search-placeholder")
+        .unwrap();
     editbox_node
         .get_property("placeholder_color")
         .unwrap()
@@ -473,6 +475,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 me,
                 window_scale.clone(),
                 app.renderer.clone(),
+                i18n_fish.clone(),
                 app.redraw_trigger.clone(),
                 BaseEditType::SingleLine,
                 app.ex.clone(),
@@ -1002,6 +1005,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                         me,
                         window_scale.clone(),
                         app.renderer.clone(),
+                        i18n_fish.clone(),
                         app.redraw_trigger.clone(),
                         BaseEditType::SingleLine,
                         app.ex.clone(),

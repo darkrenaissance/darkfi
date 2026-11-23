@@ -182,10 +182,9 @@ pub async fn create_edit_buttons(
     prop.set_default_f32(3, MENU_BTN_H).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BTN_TEXT_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "cancel").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-cancel").unwrap();
     let prop = node.get_property("text_align").unwrap();
     prop.set_enum(atom, Role::App, 0, "center").unwrap();
-    node.set_property_bool(atom, Role::App, "use_i18n", false).unwrap();
 
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[COLOR_RED[0], COLOR_RED[1], COLOR_RED[2], COLOR_RED[3]]).unwrap();
@@ -227,10 +226,9 @@ pub async fn create_edit_buttons(
     prop.set_default_f32(3, MENU_BTN_H).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BTN_TEXT_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "done").unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-done").unwrap();
     let prop = node.get_property("text_align").unwrap();
     prop.set_enum(atom, Role::App, 0, "center").unwrap();
-    node.set_property_bool(atom, Role::App, "use_i18n", false).unwrap();
 
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&[COLOR_CYAN[0], COLOR_CYAN[1], COLOR_CYAN[2], COLOR_CYAN[3]])

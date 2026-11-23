@@ -95,7 +95,17 @@ impl Fixture {
         let scale = PropertyFloat32::wrap(&scratch, Role::App, "scale", 0).unwrap();
         let edit_type = if multiline { BaseEditType::MultiLine } else { BaseEditType::SingleLine };
         let node = node
-            .setup(|me| BaseEdit::new(me, scale, renderer, redraw, edit_type, ex.clone()))
+            .setup(|me| {
+                BaseEdit::new(
+                    me,
+                    scale,
+                    renderer,
+                    I18nBabelFish::new(String::new(), "en-US"),
+                    redraw,
+                    edit_type,
+                    ex.clone(),
+                )
+            })
             .await;
         let Pimpl::Edit(edit) = node.pimpl() else { panic!() };
         let edit = edit.clone();

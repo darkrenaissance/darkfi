@@ -30,7 +30,7 @@ use crate::android;
 use crate::{
     db::AppDbPtr,
     gfx::{EpochIndex, GraphicsEventPublisherPtr, Renderer},
-    prop::{PropertyAtomicGuard, PropertyFloat32, Role},
+    prop::{PropertyAtomicGuard, PropertyEnum, PropertyFloat32, Role},
     scene::{Pimpl, SceneNodePtr},
     setting::{add_specs, create_setting, Setting},
     sfx, theme,
@@ -40,7 +40,7 @@ use crate::{
 };
 
 pub mod locale;
-use locale::read_locale_ftl;
+use locale::{read_locale_ftl, DEFAULT_LOCALE};
 pub mod node;
 use node::create_window;
 pub mod schema;
@@ -120,7 +120,9 @@ impl App {
         add_specs(&setting, specs);
         self.sg_root.link(setting);
 
-        let i18n_fish = self.setup_locale();
+        let setting_node = self.sg_root.lookup_node("/setting").unwrap();
+        let window_locale = PropertyEnum::wrap(&setting_node, Role::Internal, "locale", 0).unwrap();
+        let i18n_fish = self.setup_locale(window_locale.get());
 
         let window = create_window("window");
 
@@ -135,7 +137,6 @@ impl App {
             }
         }
 
-        let setting_node = self.sg_root.lookup_node("/setting").unwrap();
         let window_scale =
             PropertyFloat32::wrap(&setting_node, Role::Internal, "win.scale", 0).unwrap();
         let window = window
@@ -143,6 +144,7 @@ impl App {
                 Window::new(
                     me,
                     window_scale.clone(),
+                    window_locale.clone(),
                     self.renderer.clone(),
                     i18n_fish.clone(),
                     self.ex.clone(),
@@ -192,37 +194,15 @@ impl App {
         d!("Schema loaded");
     }
 
-    fn setup_locale(&self) -> I18nBabelFish {
-        /*
-        let i18n_src = indoc::indoc! {"
-            hello-world = Hello, world!
-            channels-label = CHANNELS
-        "}
-        .to_owned();
-        */
-        let locale = "en-US";
-        let i18n_src = read_locale_ftl(locale);
-        // Will be managed by settings eventually
-        let i18n_fish = I18nBabelFish::new(i18n_src, locale);
-
-        // sys-locale = "0.3"
-        // fluent-langneg = "0.14"
-        /*
-        use fluent_langneg::{
-            negotiate_languages,
-            NegotiationStrategy,
-            convert_vec_str_to_langids_lossy,
-            LanguageIdentifier
-        };
-        let mut locales: Vec<_> = sys_locale::get_locales().collect();
-        let en_US = "en-US".to_string();
-        if !locales.contains(&en_US) {
-            locales.push(en_US);
+    fn setup_locale(&self, locale: String) -> I18nBabelFish {
+        match read_locale_ftl(&locale) {
+            Ok(i18n_src) => I18nBabelFish::new(i18n_src, &locale),
+            Err(e) => {
+                e!("FTL for locale '{locale}' not found ({e}); falling back to '{DEFAULT_LOCALE}'");
+                let i18n_src = read_locale_ftl(DEFAULT_LOCALE).unwrap();
+                I18nBabelFish::new(i18n_src, DEFAULT_LOCALE)
+            }
         }
-        info!(target: "app", "Locale: {:?}", locales);
-        */
-
-        i18n_fish
     }
 
     /// Begins the draw of the tree, and then starts the UI procs.

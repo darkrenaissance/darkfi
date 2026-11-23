@@ -81,8 +81,17 @@ pub async fn make(
 
     y += HEADER_HEIGHT;
 
-    create_title(app, atom, &send_step4_layer, &window_scale, i18n_fish, "send", "SEND", &mut y)
-        .await;
+    create_title(
+        app,
+        atom,
+        &send_step4_layer,
+        &window_scale,
+        i18n_fish,
+        "send",
+        "wallet-send-title",
+        &mut y,
+    )
+    .await;
 
     // Selected token display
     let node = create_text("send_selected_token_symbol4");
@@ -92,7 +101,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, BASE_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BASE_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "Token").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-token-label").unwrap();
     // Class wiring: the selected token follows the shared wallet text token
     let theme = app.sg_root.lookup_node("/theme").unwrap();
     wire_color(&node, "text_color", &theme, "wallet.text_color").unwrap();
@@ -146,7 +155,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, SUBTITLE_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, SUBTITLE_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "Recipient").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-recipient-label").unwrap();
     // Class wiring: the recipient label follows the shared wallet label token
     wire_color(&node, "text_color", &theme, "wallet.label_color").unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
@@ -321,7 +330,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, BASE_FONTSIZE).unwrap();
     tx_fee_label_node.get_property("font_size").unwrap().set_default_f32(0, BASE_FONTSIZE).unwrap();
-    tx_fee_label_node.set_property_str(atom, Role::App, "text", "Transaction fee").unwrap();
+    tx_fee_label_node.set_property_str(atom, Role::App, "text", "wallet-tx-fee-label").unwrap();
     // Class wiring: the fee label follows the wallet fee label token. The
     // schema flips text_color alpha to 1 once the tx is built (see send.rs).
     wire_color(&tx_fee_label_node, "text_color", &theme, "wallet.fee_label_color").unwrap();
@@ -387,8 +396,8 @@ pub async fn make(
         &send_step4_layer,
         "send_btn",
         &mut cc,
-        "send",
-        "building tx...",
+        "wallet-send-btn",
+        "wallet-building-tx",
         &window_scale,
         i18n_fish,
         false,
@@ -452,6 +461,7 @@ pub async fn make(
     let amount_text_node_clone = amount_text_node.clone();
     let token_symbol_node_clone = token_symbol_node.clone();
     let send_tx_data_clone2 = send_tx_data.clone();
+    let i18n_fish4 = i18n_fish.clone();
     let sg_root = app.sg_root.clone();
     let step4_is_visible_sub = step4_is_visible.prop().subscribe_modify();
     let listen_step4_visible = app.ex.spawn(async move {
@@ -494,6 +504,7 @@ pub async fn make(
                     &amount_text_node_clone,
                     &token_symbol_node_clone,
                     None,
+                    &i18n_fish4,
                     AMOUNT_FONTSIZE / 3.,
                 )
                 .await;

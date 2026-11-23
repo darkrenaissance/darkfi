@@ -48,7 +48,7 @@ use crate::{
     },
     scene::{MethodCallSub, Pimpl, SceneNodePtr, SceneNodeWeak},
     text::{self, Editor},
-    util::clipboard,
+    util::{clipboard, i18n::I18nBabelFish},
     ExecutorPtr,
 };
 
@@ -171,6 +171,8 @@ pub struct BaseEdit {
     text_hi_color: PropertyColor,
     placeholder_text: PropertyStr,
     placeholder_color: PropertyColor,
+    i18n: I18nBabelFish,
+    use_i18n: PropertyBool,
     //text_cmd_color: PropertyColor,
     cursor_color: PropertyColor,
     cursor_width: PropertyFloat32,
@@ -220,6 +222,7 @@ impl BaseEdit {
         node: SceneNodeWeak,
         window_scale: PropertyFloat32,
         renderer: Renderer,
+        i18n_fish: I18nBabelFish,
         redraw: RedrawTrigger,
         edit_type: BaseEditType,
         ex: ExecutorPtr,
@@ -241,6 +244,7 @@ impl BaseEdit {
             PropertyStr::wrap(node_ref, Role::Internal, "placeholder_text", 0).unwrap();
         let placeholder_color =
             PropertyColor::wrap(node_ref, Role::Internal, "placeholder_color").unwrap();
+        let use_i18n = PropertyBool::wrap(node_ref, Role::Internal, "use_i18n", 0).unwrap();
         //let text_cmd_color =
         //    PropertyColor::wrap(node_ref, Role::Internal, "text_cmd_color").unwrap();
         let cursor_color = PropertyColor::wrap(node_ref, Role::Internal, "cursor_color").unwrap();
@@ -354,6 +358,8 @@ impl BaseEdit {
             text_hi_color,
             placeholder_text,
             placeholder_color,
+            i18n: i18n_fish,
+            use_i18n,
             //text_cmd_color,
             cursor_color,
             cursor_width,
@@ -1244,6 +1250,11 @@ impl BaseEdit {
         if current_text.is_empty() {
             let placeholder_text = self.placeholder_text.get();
             if !placeholder_text.is_empty() {
+                let placeholder_text = if self.use_i18n.get() {
+                    self.i18n.tr(&placeholder_text).unwrap_or(placeholder_text)
+                } else {
+                    placeholder_text
+                };
                 let placeholder_color = self.placeholder_color.get();
                 let font_size = self.font_size.get();
                 let lineheight = self.lineheight.get();
@@ -1645,6 +1656,11 @@ impl Drop for BaseEdit {
 impl UIObject for BaseEdit {
     fn priority(&self) -> u32 {
         self.priority.get()
+    }
+
+    fn set_i18n(&self, i18n_fish: &I18nBabelFish) {
+        self.i18n.set(i18n_fish);
+        self.redraw.trigger();
     }
 
     async fn start(self: Arc<Self>, ex: ExecutorPtr) {
@@ -2217,6 +2233,7 @@ mod tests {
                         me,
                         window_scale,
                         renderer,
+                        I18nBabelFish::new(String::new(), "en-US"),
                         redraw_tx,
                         BaseEditType::MultiLine,
                         ex,

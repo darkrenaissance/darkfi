@@ -65,8 +65,17 @@ pub async fn make(
 
     y += HEADER_HEIGHT;
 
-    create_title(app, atom, &receive_layer, &window_scale, i18n_fish, "receive", "RECEIVE", &mut y)
-        .await;
+    create_title(
+        app,
+        atom,
+        &receive_layer,
+        &window_scale,
+        i18n_fish,
+        "receive",
+        "wallet-receive-title",
+        &mut y,
+    )
+    .await;
 
     create_subtitle(
         app,
@@ -75,7 +84,7 @@ pub async fn make(
         &window_scale,
         i18n_fish,
         "address",
-        "Primary address",
+        "wallet-primary-address",
         &mut y,
     )
     .await;

@@ -22,6 +22,7 @@ use darkfi_serial::{Decodable, Encodable};
 use parking_lot::Mutex as SyncMutex;
 
 use crate::{
+    app::locale::{DEFAULT_LOCALE, LOCALES},
     db::AppDbPtr,
     error::{Error, Result},
     prop::{
@@ -174,8 +175,8 @@ pub fn create_setting(name: &str) -> (SceneNode, BTreeMap<String, SettingSpec>) 
         PropertySubType::Null,
         PropertyPermission::default(),
     );
-    prop.set_enum_items(vec!["en-US", "es-ES", "fr-FR", "pt-PT", "ru-RU", "zh-CN"]).unwrap();
-    prop.set_default_enum(0, "en-US").unwrap();
+    prop.set_enum_items(LOCALES.to_vec()).unwrap();
+    prop.set_default_enum(0, DEFAULT_LOCALE).unwrap();
     specs.insert(
         prop.name.clone(),
         SettingSpec {

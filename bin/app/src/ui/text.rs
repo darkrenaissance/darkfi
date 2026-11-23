@@ -147,13 +147,8 @@ impl Text {
             _ => parley::OverflowWrap::Normal,
         };
 
-        let text = if self.use_i18n.get() {
-            if let Some(trans) = self.i18n_fish.tr(&text) {
-                //t!("Translate '{text}' to '{trans}'");
-                trans
-            } else {
-                format!("tr err: {}", text)
-            }
+        let text = if self.use_i18n.get() && !text.is_empty() {
+            self.i18n_fish.tr(&text).unwrap_or(text)
         } else {
             text
         };
@@ -312,6 +307,7 @@ impl UIObject for Text {
 
     fn set_i18n(&self, i18n_fish: &I18nBabelFish) {
         self.i18n_fish.set(i18n_fish);
+        self.draw_cache.clear();
     }
 }
 

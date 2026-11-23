@@ -158,6 +158,9 @@ pub enum Error {
 
     #[error("Theme not found")]
     ThemeNotFound = 53,
+
+    #[error("Locale not found")]
+    LocaleNotFound = 54,
 }
 
 impl From<kvdb_overlay::Error> for Error {

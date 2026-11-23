@@ -53,10 +53,6 @@ const PERM_CONTENT: PropertyPermission = PropertyPermission {
 pub fn create_window(name: &str) -> SceneNode {
     let mut node = SceneNode::new(name, SceneNodeType::Window);
 
-    let mut prop = Property::new("locale", PropertyType::Str, PropertySubType::Locale, PERM_APP);
-    prop.set_defaults_str(vec!["en-US".to_string()]).unwrap();
-    node.add_property(prop).unwrap();
-
     let mut prop =
         Property::new("screen_size", PropertyType::Float32, PropertySubType::Pixel, PERM_RUNTIME);
     prop.set_array_len(2);
@@ -579,7 +575,8 @@ pub fn create_text(name: &str) -> SceneNode {
     let prop = Property::new("priority", PropertyType::Uint32, PropertySubType::Null, PERM_APP);
     node.add_property(prop).unwrap();
 
-    let prop = Property::new("use_i18n", PropertyType::Bool, PropertySubType::Null, PERM_APP);
+    let mut prop = Property::new("use_i18n", PropertyType::Bool, PropertySubType::Null, PERM_APP);
+    prop.set_defaults_bool(vec![true]).unwrap();
     node.add_property(prop).unwrap();
 
     let prop = Property::new("debug", PropertyType::Bool, PropertySubType::Null, PERM_APP);
@@ -654,7 +651,8 @@ pub fn create_text_scramble(name: &str) -> SceneNode {
     let prop = Property::new("priority", PropertyType::Uint32, PropertySubType::Null, PERM_APP);
     node.add_property(prop).unwrap();
 
-    let prop = Property::new("use_i18n", PropertyType::Bool, PropertySubType::Null, PERM_APP);
+    let mut prop = Property::new("use_i18n", PropertyType::Bool, PropertySubType::Null, PERM_APP);
+    prop.set_defaults_bool(vec![true]).unwrap();
     node.add_property(prop).unwrap();
 
     let prop = Property::new("debug", PropertyType::Bool, PropertySubType::Null, PERM_APP);
@@ -765,6 +763,10 @@ pub fn create_baseedit(name: &str) -> SceneNode {
     prop.set_array_len(4);
     prop.set_range_f32(0., 1.);
     prop.allow_exprs();
+    node.add_property(prop).unwrap();
+
+    let mut prop = Property::new("use_i18n", PropertyType::Bool, PropertySubType::Null, PERM_APP);
+    prop.set_defaults_bool(vec![true]).unwrap();
     node.add_property(prop).unwrap();
 
     let mut prop =

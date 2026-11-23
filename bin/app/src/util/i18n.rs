@@ -16,28 +16,29 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use fluent::{concurrent::FluentBundle, FluentResource};
+use crate::app::locale::DEFAULT_LOCALE;
+use fluent::{concurrent::FluentBundle, FluentArgs, FluentResource};
 use parking_lot::RwLock;
 use std::sync::Arc;
-use unic_langid::langid;
 
 pub type I18nResource = Arc<FluentResource>;
 
+#[derive(Clone)]
 pub struct I18nBabelFish {
-    bundle: RwLock<Arc<FluentBundle<I18nResource>>>,
+    bundle: Arc<RwLock<Arc<FluentBundle<I18nResource>>>>,
 }
 
 impl I18nBabelFish {
     pub fn new(src: String, lang: &str) -> Self {
         let mut langs = vec![lang.parse().unwrap()];
-        if lang != "en-US" {
-            langs.push(langid!("en-US"));
+        if lang != DEFAULT_LOCALE {
+            langs.push(DEFAULT_LOCALE.parse().unwrap());
         }
 
         let res = Arc::new(FluentResource::try_new(src).unwrap());
         let mut bundle = FluentBundle::new_concurrent(langs);
         bundle.add_resource(res).unwrap();
-        Self { bundle: RwLock::new(Arc::new(bundle)) }
+        Self { bundle: Arc::new(RwLock::new(Arc::new(bundle))) }
     }
 
     pub fn set(&self, other: &Self) {
@@ -49,17 +50,17 @@ impl I18nBabelFish {
         let bundle = self.bundle.read();
         let msg = bundle.get_message(id)?;
         let patt = msg.value()?;
-        // See FluentBundle::format_pattern()
-        // this is where we can also pass args into the ftl str
         let mut errs = vec![];
         let res = bundle.format_pattern(&patt, None, &mut errs);
         Some(res.into_owned())
     }
-}
 
-impl Clone for I18nBabelFish {
-    fn clone(&self) -> Self {
+    pub fn tr_with(&self, id: &str, args: &FluentArgs) -> Option<String> {
         let bundle = self.bundle.read();
-        Self { bundle: RwLock::new(Arc::clone(&*bundle)) }
+        let msg = bundle.get_message(id)?;
+        let patt = msg.value()?;
+        let mut errs = vec![];
+        let res = bundle.format_pattern(&patt, Some(args), &mut errs);
+        Some(res.into_owned())
     }
 }

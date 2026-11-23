@@ -215,6 +215,7 @@ pub struct ChatView {
 
     /// The single background loading pipeline.
     loader: Arc<Loader>,
+    i18n: I18nBabelFish,
     /// The per-type message nodes, created right after construction
     /// (they need a weak self reference, which only exists then).
     types: std::sync::OnceLock<Arc<msg::TypeNodes>>,
@@ -374,6 +375,7 @@ impl ChatView {
             motion_cv: Arc::new(CondVar::new()),
 
             loader,
+            i18n: i18n_fish.clone(),
             types: std::sync::OnceLock::new(),
             channel_state: SyncMutex::new(HashMap::new()),
             pending_restore: SyncMutex::new(None),
@@ -1242,6 +1244,13 @@ impl ChatView {
 impl UIObject for ChatView {
     fn priority(&self) -> u32 {
         self.priority.get()
+    }
+
+    fn set_i18n(&self, i18n_fish: &I18nBabelFish) {
+        self.i18n.set(i18n_fish);
+        if self.types.get().is_some() {
+            self.types().regen_all();
+        }
     }
 
     async fn start(self: Arc<Self>, ex: ExecutorPtr) {

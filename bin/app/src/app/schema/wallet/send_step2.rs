@@ -83,8 +83,17 @@ pub async fn make(
 
     y += HEADER_HEIGHT;
 
-    create_title(app, atom, &send_step2_layer, &window_scale, i18n_fish, "send", "SEND", &mut y)
-        .await;
+    create_title(
+        app,
+        atom,
+        &send_step2_layer,
+        &window_scale,
+        i18n_fish,
+        "send",
+        "wallet-send-title",
+        &mut y,
+    )
+    .await;
 
     // Selected token display
     let node = create_text("send_selected_token_symbol");
@@ -94,7 +103,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, BASE_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, BASE_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "Token").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-token-label").unwrap();
     // Class wiring: the selected token follows the shared wallet text token
     let theme = app.sg_root.lookup_node("/theme").unwrap();
     wire_color(&node, "text_color", &theme, "wallet.text_color").unwrap();
@@ -124,7 +133,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, SUBTITLE_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, SUBTITLE_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "Recipient").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-recipient-label").unwrap();
     // Class wiring: the recipient label follows the shared wallet label token
     wire_color(&node, "text_color", &theme, "wallet.label_color").unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
@@ -207,7 +216,12 @@ pub async fn make(
         .set_property_f32(atom, Role::App, "font_size", RECIPIENT_INPUT_FONTSIZE)
         .unwrap();
     recipient_input
-        .set_property_str(atom, Role::App, "placeholder_text", "recipient address")
+        .set_property_str(
+            atom,
+            Role::App,
+            "placeholder_text",
+            "wallet-recipient-address-placeholder",
+        )
         .unwrap();
     // Class wiring: the recipient input follows the shared edit tokens
     wire_color(&recipient_input, "text_color", &theme, "edit.text_color").unwrap();
@@ -238,6 +252,7 @@ pub async fn make(
                 me,
                 window_scale.clone(),
                 app.renderer.clone(),
+                i18n_fish.clone(),
                 app.redraw_trigger.clone(),
                 BaseEditType::SingleLine,
                 app.ex.clone(),
@@ -284,8 +299,8 @@ pub async fn make(
         &send_step2_layer,
         "send_add_recipient_btn",
         &mut cc,
-        "add recipient",
-        "add recipient",
+        "wallet-add-recipient",
+        "wallet-add-recipient",
         &window_scale,
         i18n_fish,
         false,

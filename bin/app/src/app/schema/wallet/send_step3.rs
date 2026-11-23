@@ -84,8 +84,17 @@ pub async fn make(
 
     y += HEADER_HEIGHT;
 
-    create_title(app, atom, &send_step3_layer, &window_scale, i18n_fish, "send", "SEND", &mut y)
-        .await;
+    create_title(
+        app,
+        atom,
+        &send_step3_layer,
+        &window_scale,
+        i18n_fish,
+        "send",
+        "wallet-send-title",
+        &mut y,
+    )
+    .await;
 
     // Selected token display (same layout as step2)
     let node = create_text("send_selected_token_symbol3");
@@ -155,7 +164,7 @@ pub async fn make(
     prop.set_default_f32(2, 1000.).unwrap();
     prop.set_default_f32(3, SUBTITLE_FONTSIZE).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, SUBTITLE_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "Recipient").unwrap();
+    node.set_property_str(atom, Role::App, "text", "wallet-recipient-label").unwrap();
     // Class wiring: the recipient label follows the shared wallet label token
     wire_color(&node, "text_color", &theme, "wallet.label_color").unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
@@ -370,6 +379,7 @@ pub async fn make(
                 me,
                 window_scale.clone(),
                 app.renderer.clone(),
+                i18n_fish.clone(),
                 app.redraw_trigger.clone(),
                 BaseEditType::SingleLine,
                 app.ex.clone(),
@@ -420,6 +430,7 @@ pub async fn make(
                 me,
                 window_scale.clone(),
                 app.renderer.clone(),
+                i18n_fish.clone(),
                 app.redraw_trigger.clone(),
                 BaseEditType::SingleLine,
                 app.ex.clone(),
@@ -435,8 +446,8 @@ pub async fn make(
         &send_step3_layer,
         "send_add_amount_btn",
         &mut cc,
-        "add amount",
-        "add amount",
+        "wallet-add-amount",
+        "wallet-add-amount",
         &window_scale,
         i18n_fish,
         false, // Start with invalid (inactive) state
@@ -455,6 +466,7 @@ pub async fn make(
     let sg_root = app.sg_root.clone();
     let btn_layer_valid_clone = btn_layer_valid.clone();
     let btn_layer_inactive_clone = btn_layer_inactive.clone();
+    let i18n_fish2 = i18n_fish.clone();
     let listen_amount_text = app.ex.spawn(async move {
         while let Ok(_) = amount_text_sub.receive().await {
             let atom = &mut redraw.make_guard(gfxtag!("wallet amount input recv"));
@@ -488,6 +500,7 @@ pub async fn make(
                     &amount_input2,
                     &token_symbol_node2,
                     Some(&available_balance_node2),
+                    &i18n_fish2,
                     0.,
                 )
                 .await;
@@ -611,6 +624,7 @@ pub async fn make(
     let token_symbol_node_clone = token_symbol_node.clone();
     let available_balance_node_clone = available_balance_node.clone();
     let send_tx_data_clone = send_tx_data.clone();
+    let i18n_fish3 = i18n_fish.clone();
     let step3_is_visible_sub = step3_is_visible.prop().subscribe_modify();
     let listen_step3_visible = app.ex.spawn(async move {
         while let Ok(_) = step3_is_visible_sub.receive().await {
@@ -648,6 +662,7 @@ pub async fn make(
                             &input_node_clone,
                             &token_symbol_node_clone,
                             Some(&available_balance_node_clone),
+                            &i18n_fish3,
                             0.,
                         )
                         .await;

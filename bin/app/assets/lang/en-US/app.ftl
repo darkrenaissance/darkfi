@@ -1,2 +1,65 @@
-hello-world = Hello World!!!!
-channels-label = CHANNELS
+# Main menu
+menu-channels-title = CHANNELS
+menu-contacts-title = CONTACTS
+menu-theme = THEME
+menu-about = about
+menu-exit-app = exit app
+
+# Channel / contact menus
+menu-your-public-key = YOUR PUBLIC KEY
+menu-add-contact = add contact
+menu-add-channel = add channel
+menu-generate-key = generate key
+menu-cancel = cancel
+menu-done = done
+menu-name-placeholder = NAME
+menu-key-placeholder = KEY
+menu-channel-name-placeholder = #NAME
+menu-channel-key-placeholder = KEY (OPTIONAL)
+
+# Net status overlay
+net-p2p = P2P
+net-on = on
+net-off = off
+net-transport = Transport
+net-outbound = OUTBOUND
+
+# Settings
+settings-title = SETTINGS
+settings-search-placeholder = SEARCH...
+
+# Wallet
+wallet-receive-btn = receive
+wallet-send-btn = send
+wallet-receive-title = RECEIVE
+wallet-send-title = SEND
+wallet-tokens-title = TOKENS
+wallet-chat-btn = CHAT
+wallet-token-label = Token
+wallet-recipient-label = Recipient
+wallet-recipient-address-placeholder = recipient address
+wallet-tx-fee-label = Transaction fee
+wallet-tx-in-process = Transaction in process...
+wallet-tx-sending = Sending
+wallet-tx-to = to
+wallet-tx-confirmed = Transaction successful
+wallet-tx-failed = Transaction failed
+wallet-tx-sent = Sent
+wallet-tx-failed-to-send = Failed to send
+wallet-primary-address = Primary address
+wallet-pick-token = Pick a token to send
+wallet-add-recipient = add recipient
+wallet-add-amount = add amount
+wallet-building-tx = building tx...
+wallet-close = close
+wallet-available = { $amount } available
+
+# Chat command help
+chat-nick-desc = Change your nickname
+chat-me-desc = Send an action message
+
+# Chatview file transfer status
+chatview-file-status-initializing = starting fud
+chatview-file-status-idle = tap to download
+chatview-file-status-downloading = downloading
+chatview-file-status-downloaded = downloaded

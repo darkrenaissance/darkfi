@@ -80,8 +80,17 @@ pub async fn make(
 
     y += HEADER_HEIGHT;
 
-    create_title(app, atom, &send_step1_layer, &window_scale, i18n_fish, "send", "SEND", &mut y)
-        .await;
+    create_title(
+        app,
+        atom,
+        &send_step1_layer,
+        &window_scale,
+        i18n_fish,
+        "send",
+        "wallet-send-title",
+        &mut y,
+    )
+    .await;
 
     create_subtitle(
         app,
@@ -90,7 +99,7 @@ pub async fn make(
         &window_scale,
         i18n_fish,
         "pick_label",
-        "Pick a token to send",
+        "wallet-pick-token",
         &mut y,
     )
     .await;

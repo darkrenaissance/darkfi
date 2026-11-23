@@ -18,6 +18,8 @@
 
 use std::sync::mpsc::sync_channel;
 
+use crate::error::{Error, Result};
+
 #[cfg(target_os = "android")]
 mod ui_consts {
     pub const LOCALE_PATH: &str = "lang/{locale}/{entry}";
@@ -31,7 +33,10 @@ pub use ui_consts::*;
 
 static ENTRIES: &[&'static str] = &["app.ftl"];
 
-pub fn read_locale_ftl(locale: &str) -> String {
+pub const LOCALES: &[&str] = &["en-US", "es-ES", "fr-FR", "pt-PT", "ru-RU", "zh-CN"];
+pub const DEFAULT_LOCALE: &str = "en-US";
+
+pub fn read_locale_ftl(locale: &str) -> Result<String> {
     let dir = LOCALE_PATH.replace("{locale}", locale);
 
     let mut output = String::new();
@@ -39,12 +44,12 @@ pub fn read_locale_ftl(locale: &str) -> String {
         let path = dir.replace("{entry}", entry);
         let (sender, recvr) = sync_channel(1);
         miniquad::fs::load_file(&path, move |res| match res {
-            Ok(res) => sender.send(res).unwrap(),
-            Err(e) => panic!("FTL not found! {e}"),
+            Ok(res) => sender.send(Ok(res)).unwrap(),
+            Err(_) => sender.send(Err(Error::LocaleNotFound)).unwrap(),
         });
-        let res = recvr.recv().unwrap();
-        let contents = std::str::from_utf8(&res).unwrap();
+        let res = recvr.recv().unwrap()?;
+        let contents = std::str::from_utf8(&res).map_err(|_| Error::LocaleNotFound)?;
         output.push_str(contents);
     }
-    output
+    Ok(output)
 }
