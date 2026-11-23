@@ -1369,6 +1369,7 @@ impl UIObject for ChatView {
             "nick_colors",
             "action_text_color",
             "url_text_color",
+            "highlight_text_color",
             "channel_color",
             "channel_font_size",
             "channel_spacing",

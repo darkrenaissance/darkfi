@@ -128,6 +128,8 @@ pub struct PrivOwnProps {
     pub action_text_color: PropertyColor,
     pub url_text_color: PropertyColor,
     pub url_bg_color: PropertyColor,
+    pub highlight_text_color: PropertyColor,
+    pub highlight_bg_color: PropertyColor,
     pub url_bg_border_size: PropertyFloat32,
     pub url_bg_border_color: PropertyColor,
     pub cap_max_height: PropertyFloat32,
@@ -201,13 +203,14 @@ impl PrivData {
     /// normal messages render "<nick> <body>", actions
     /// "* <nick> <body>".
     pub fn line_text(&self) -> String {
+        let text = HIGHLIGHT_REGEX.replace_all(&self.text, "$1").into_owned();
         if self.is_notice {
-            return self.text.clone()
+            return text
         }
         if self.is_action {
-            return format!("* {} {}", self.nick, self.text)
+            return format!("* {} {}", self.nick, text)
         }
-        format!("{} {}", self.nick, self.text)
+        format!("{} {}", self.nick, text)
     }
 
     pub fn is_greentext(&self) -> bool {
@@ -306,6 +309,10 @@ impl PrivMsgNode {
         let url_text_color =
             PropertyColor::wrap(node_ref, Role::Internal, "url_text_color").unwrap();
         let url_bg_color = PropertyColor::wrap(node_ref, Role::Internal, "url_bg_color").unwrap();
+        let highlight_text_color =
+            PropertyColor::wrap(node_ref, Role::Internal, "highlight_text_color").unwrap();
+        let highlight_bg_color =
+            PropertyColor::wrap(node_ref, Role::Internal, "highlight_bg_color").unwrap();
         let url_bg_border_size =
             PropertyFloat32::wrap(node_ref, Role::Internal, "url_bg_border_size", 0).unwrap();
         let url_bg_border_color =
@@ -346,6 +353,8 @@ impl PrivMsgNode {
                 action_text_color,
                 url_text_color,
                 url_bg_color,
+                highlight_text_color,
+                highlight_bg_color,
                 url_bg_border_size,
                 url_bg_border_color,
                 cap_max_height,
@@ -433,15 +442,28 @@ impl PrivMsgNode {
         let line_height = self.shared.line_height.get();
         let window_scale = self.shared.window_scale.get();
 
+        let url_color = self.own.url_text_color.get();
+        let highlight_color = self.own.highlight_text_color.get();
+        let highlight_ranges = {
+            let off = data.body_offset();
+            let mut ranges = vec![];
+            let mut skip = 0;
+            for c in HIGHLIGHT_REGEX.captures_iter(&data.text) {
+                let inner = c.get(1).unwrap();
+                ranges.push(off + inner.start() - 1 - skip..off + inner.end() - 1 - skip);
+                skip += 2;
+            }
+            ranges
+        };
+        let url_ranges =
+            url_color_ranges(&linetext[data.body_offset()..], data.body_offset(), url_color);
+
         let mut foreground_colors = vec![];
         if !data.is_notice {
             foreground_colors.push((0..data.body_offset(), sig.nick_color));
         }
-        foreground_colors.extend(url_color_ranges(
-            &data.text,
-            data.body_offset(),
-            self.own.url_text_color.get(),
-        ));
+        foreground_colors.extend(url_ranges.iter().cloned());
+        foreground_colors.extend(highlight_ranges.iter().map(|r| (r.clone(), highlight_color)));
 
         let timestr = gen_timestr(data.ts);
         let ts_layout = text::make_layout(
@@ -512,15 +534,13 @@ impl PrivMsgNode {
         // clickable regions in message-local coordinates. The body
         // layout spans the full width (the first line's indent is
         // internal), so run offsets are already view-relative.
-        let url_color = self.own.url_text_color.get();
         let nick_color = sig.nick_color;
-        let url_rects = Self::compute_hit_rects(
-            &txt_layout,
-            &data,
-            url_color,
-            &url_ranges_of(&data, url_color),
-            |raw| sanitize_url(raw),
-        );
+        let url_hit_ranges: Vec<std::ops::Range<usize>> =
+            url_ranges.into_iter().map(|(range, _)| range).collect();
+        let url_rects =
+            Self::compute_hit_rects(&txt_layout, &data, url_color, &url_hit_ranges, |raw| {
+                sanitize_url(raw)
+            });
         let nick_rects = if data.is_notice {
             vec![]
         } else {
@@ -678,6 +698,8 @@ impl PrivMsgNode {
     pub fn eval_style(&self, atom: &mut PropertyAtomicGuard) {
         self.own.action_text_color.eval(atom).expect("action_text_color");
         self.own.url_text_color.eval(atom).expect("url_text_color");
+        self.own.highlight_text_color.eval(atom).expect("highlight_text_color");
+        self.own.highlight_bg_color.eval(atom).expect("highlight_bg_color");
         self.own.cap_max_height.eval(atom).expect("cap_max_height");
         self.own.channel_color.eval(atom).expect("channel_color");
         self.own.channel_font_size.eval(atom).expect("channel_font_size");
@@ -734,6 +756,17 @@ impl PrivMsgNode {
                 );
                 instrs.extend(bg_instrs);
             }
+
+            let bg_instrs = text::render_backgrounds(
+                &inst.txt_layout,
+                self.own.highlight_text_color.get(),
+                self.own.highlight_bg_color.get(),
+                [0., 0., 0., 0.],
+                0.,
+                renderer,
+                gfxtag!("chatview_privmsg_highlightbg"),
+            );
+            instrs.extend(bg_instrs);
 
             let text_instrs =
                 text::render_layout(&inst.txt_layout, renderer, gfxtag!("chatview_privmsg_text"));
@@ -1098,6 +1131,9 @@ fn url_regex() -> &'static regex::Regex {
         .get_or_init(|| regex::Regex::new(r"https?://[^\s]+|fud://[^\s]+|www\.[^\s]+").unwrap())
 }
 
+static HIGHLIGHT_REGEX: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"`([^`\n]+)`").unwrap());
+
 /// The tight glyph bounds of a layout, in virtual units. Empty when
 /// the layout holds no glyphs.
 fn layout_glyph_bounds(layout: &text::TextLayout) -> Rectangle {
@@ -1182,15 +1218,6 @@ fn sanitize_url(raw: &str) -> Option<String> {
         "http" | "https" | "fud" => Some(url.to_string()),
         _ => None,
     }
-}
-
-/// URL byte ranges (no colors) within the rendered line text.
-fn url_ranges_of(data: &PrivData, color: Color) -> Vec<std::ops::Range<usize>> {
-    let mut ranges = vec![];
-    for (range, _) in url_color_ranges(&data.text, data.body_offset(), color) {
-        ranges.push(range);
-    }
-    ranges
 }
 
 /// URL byte ranges within the rendered line text, colored with the URL

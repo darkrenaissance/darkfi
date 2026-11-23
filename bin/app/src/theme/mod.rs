@@ -109,6 +109,7 @@ pub fn shared_token_props() -> Vec<Property> {
         color_prop("chatview.hi_bg_color", [0.25, 0.25, 0.25, 1.]),
         color_prop("chatview.action_text_color", [0.80, 0.80, 0.80, 1.]),
         color_prop("chatview.url_text_color", [0.70, 0.80, 0.90, 1.]),
+        color_prop("chatview.highlight_text_color", [0.85, 0.62, 0.53, 1.]),
         // Wallet
         shape_prop("wallet.title_shape", VectorShape::new()),
         shape_prop("wallet.addr_box_shape", shape::create_filled_box(rgba!(0x09212299))),
@@ -721,6 +722,7 @@ mod tests {
             "chatview.hi_bg_color",
             "chatview.action_text_color",
             "chatview.url_text_color",
+            "chatview.highlight_text_color",
             // wallet
             "wallet.feed_border_shape",
             "wallet.feed_bg_shape",
