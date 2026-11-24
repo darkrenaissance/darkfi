@@ -510,13 +510,30 @@ pub async fn make(
     let code = cc.compile("h - CHATEDIT_HEIGHT - editz_h - 2 * CHATEDIT_BOTTOM_PAD").unwrap();
     prop.set_default_expr(3, code).unwrap();
     let chatview_rect_prop = prop.clone();
-    node.get_property("font_size").unwrap().set_default_f32(0, FONTSIZE).unwrap();
-    node.get_property("timestamp_font_size")
-        .unwrap()
-        .set_default_f32(0, TIMESTAMP_FONTSIZE)
-        .unwrap();
+    let setting_node = sg_root.lookup_node("/setting").unwrap();
+    let font_size_prop = node.get_property("font_size").unwrap();
+    let chat_font_size_prop = setting_node.get_property("chat.font_size").unwrap();
+    font_size_prop.set_default_expr(0, cc.compile("chat_font_size").unwrap()).unwrap();
+    font_size_prop.add_depend(Role::App, &chat_font_size_prop, 0, "chat_font_size");
     node.get_property("timestamp_width").unwrap().set_default_f32(0, TIMESTAMP_WIDTH).unwrap();
-    node.get_property("line_height").unwrap().set_default_f32(0, LINE_HEIGHT).unwrap();
+    cc.add_const_f32("TIMESTAMP_FONT_EM", TIMESTAMP_FONTSIZE / FONTSIZE);
+    cc.add_const_f32("TIMESTAMP_WIDTH_EM", TIMESTAMP_WIDTH / FONTSIZE);
+    let timestamp_font_size_prop = node.get_property("timestamp_font_size").unwrap();
+    timestamp_font_size_prop
+        .set_default_expr(0, cc.compile("chat_font_size * TIMESTAMP_FONT_EM").unwrap())
+        .unwrap();
+    timestamp_font_size_prop.add_depend(Role::App, &font_size_prop, 0, "chat_font_size");
+    let timestamp_width_prop = node.get_property("timestamp_width").unwrap();
+    timestamp_width_prop
+        .set_default_expr(0, cc.compile("chat_font_size * TIMESTAMP_WIDTH_EM").unwrap())
+        .unwrap();
+    timestamp_width_prop.add_depend(Role::App, &font_size_prop, 0, "chat_font_size");
+    cc.add_const_f32("CHAT_LINE_HEIGHT_EM", LINE_HEIGHT / FONTSIZE);
+    let line_height_prop = node.get_property("line_height").unwrap();
+    line_height_prop
+        .set_default_expr(0, cc.compile("chat_font_size * CHAT_LINE_HEIGHT_EM").unwrap())
+        .unwrap();
+    line_height_prop.add_depend(Role::App, &font_size_prop, 0, "chat_font_size");
     node.get_property("message_spacing").unwrap().set_default_f32(0, MESSAGE_SPACING).unwrap();
     node.set_property_f32(atom, Role::App, "wheel_page_frac", 0.2).unwrap();
     node.get_property("baseline").unwrap().set_default_f32(0, CHATVIEW_BASELINE).unwrap();
@@ -675,11 +692,12 @@ pub async fn make(
 
     // Date separator styling.
     let datemsg_node = chatview_node.lookup_node("/datemsg").expect("datemsg type node");
-    datemsg_node
-        .get_property("font_size")
-        .unwrap()
-        .set_default_f32(0, CHATVIEW_DATE_FONTSIZE)
+    cc.add_const_f32("CHATVIEW_DATE_FONT_EM", CHATVIEW_DATE_FONTSIZE / FONTSIZE);
+    let datemsg_font_size_prop = datemsg_node.get_property("font_size").unwrap();
+    datemsg_font_size_prop
+        .set_default_expr(0, cc.compile("chat_font_size * CHATVIEW_DATE_FONT_EM").unwrap())
         .unwrap();
+    datemsg_font_size_prop.add_depend(Role::App, &font_size_prop, 0, "chat_font_size");
     let prop = datemsg_node.get_property("color").unwrap();
     prop.set_default_f32_multi(&[0.5, 0.5, 0.5, 1.]).unwrap();
 

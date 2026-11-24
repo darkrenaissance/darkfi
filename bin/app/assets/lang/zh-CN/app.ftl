@@ -28,6 +28,10 @@ net-outbound = 出站
 settings-title = 设置
 settings-search-placeholder = 搜索...
 
+setting-chat-font-size-title = 聊天字体大小
+setting-chat-font-size-desc =
+    聊天字体大小(像素)。
+
 # Settings info overlay
 setting-chat-is-enabled-title = 启用聊天
 setting-chat-is-enabled-desc =

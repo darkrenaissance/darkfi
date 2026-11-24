@@ -28,6 +28,10 @@ net-outbound = SORTANTS
 settings-title = PARAMÈTRES
 settings-search-placeholder = RECHERCHER...
 
+setting-chat-font-size-title = Taille de police du chat
+setting-chat-font-size-desc =
+    Taille en pixels de la police du chat.
+
 # Settings info overlay
 setting-chat-is-enabled-title = Activer le chat
 setting-chat-is-enabled-desc =

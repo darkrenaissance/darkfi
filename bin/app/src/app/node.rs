@@ -998,12 +998,13 @@ pub fn create_chatview(name: &str) -> SceneNode {
     prop.allow_exprs();
     node.add_property(prop).unwrap();
 
-    let prop = Property::new(
+    let mut prop = Property::new(
         "timestamp_width",
         PropertyType::Float32,
         PropertySubType::Pixel,
         PropertyPermission::default(),
     );
+    prop.allow_exprs();
     node.add_property(prop).unwrap();
 
     let mut prop =

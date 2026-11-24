@@ -28,6 +28,10 @@ net-outbound = ИСХОДЯЩИЕ
 settings-title = НАСТРОЙКИ
 settings-search-placeholder = ПОИСК...
 
+setting-chat-font-size-title = Размер шрифта чата
+setting-chat-font-size-desc =
+    Размер шрифта чата в пикселях.
+
 # Settings info overlay
 setting-chat-is-enabled-title = Включить чат
 setting-chat-is-enabled-desc =

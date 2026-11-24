@@ -30,8 +30,8 @@ use crate::{
     gfx::{DrawInstruction, EpochTracker, Point, Renderer},
     mesh::Color,
     prop::{
-        Property, PropertyColor, PropertyFloat32, PropertyPermission, PropertySubType,
-        PropertyType, Role,
+        eval_f32_multi, Property, PropertyAtomicGuard, PropertyColor, PropertyFloat32,
+        PropertyPermission, PropertySubType, PropertyType, Role,
     },
     scene::{CallArgType, Pimpl, SceneNode, SceneNodeType, SceneNodeWeak},
     text,
@@ -255,6 +255,11 @@ impl DateMsgNode {
     /// The scene node handle.
     pub fn node(&self) -> &SceneNodeWeak {
         &self.node
+    }
+
+    pub fn eval_style(&self, atom: &mut PropertyAtomicGuard) {
+        let prop = self.font_size.clone();
+        eval_f32_multi(&prop, atom, Role::Internal, &[0], vec![]).expect("datemsg font_size");
     }
 }
 

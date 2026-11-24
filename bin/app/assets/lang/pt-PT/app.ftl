@@ -28,6 +28,10 @@ net-outbound = SAÍDAS
 settings-title = CONFIGURAÇÕES
 settings-search-placeholder = PESQUISAR...
 
+setting-chat-font-size-title = Tamanho da fonte do chat
+setting-chat-font-size-desc =
+    Tamanho da fonte do chat em píxeis.
+
 # Settings info overlay
 setting-chat-is-enabled-title = Ativar chat
 setting-chat-is-enabled-desc =

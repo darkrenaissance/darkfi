@@ -98,6 +98,26 @@ pub fn create_setting(name: &str) -> (SceneNode, BTreeMap<String, SettingSpec>) 
     node.add_property(prop).unwrap();
 
     let mut prop = Property::new(
+        "chat.font_size",
+        PropertyType::Float32,
+        PropertySubType::Pixel,
+        PropertyPermission::default(),
+    );
+    let default_font_size =
+        if cfg!(any(target_os = "android", feature = "emulate-android")) { 32. } else { 20. };
+    prop.set_defaults_f32(vec![default_font_size]).unwrap();
+    prop.set_range_f32(8., 96.);
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Slider { min: 8., max: 96., step: 1. },
+            title: Some("setting-chat-font-size-title"),
+            desc: Some("setting-chat-font-size-desc"),
+        },
+    );
+    node.add_property(prop).unwrap();
+
+    let mut prop = Property::new(
         "net.transport",
         PropertyType::Enum,
         PropertySubType::Null,

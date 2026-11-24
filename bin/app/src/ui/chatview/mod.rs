@@ -1428,6 +1428,7 @@ impl UIObject for ChatView {
 
         self.eval_style(atom);
         self.types().privmsg.eval_style(atom);
+        self.types().datemsg.eval_style(atom);
         let mut buffer = self.buffer.lock().await;
         let total = buffer.total_height();
         let scroll = {
