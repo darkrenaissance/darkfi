@@ -2,6 +2,7 @@
 menu-channels-title = 频道
 menu-contacts-title = 联系人
 menu-theme = 主题
+menu-language = 语言
 menu-about = 关于
 menu-exit-app = 退出应用
 

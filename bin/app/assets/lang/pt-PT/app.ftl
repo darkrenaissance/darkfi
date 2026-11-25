@@ -2,6 +2,7 @@
 menu-channels-title = CANAIS
 menu-contacts-title = CONTATOS
 menu-theme = TEMA
+menu-language = IDIOMA
 menu-about = sobre
 menu-exit-app = sair do app
 

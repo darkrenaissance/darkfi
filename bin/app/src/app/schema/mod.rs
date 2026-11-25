@@ -24,6 +24,7 @@ use kvdb_overlay::Database as KvDb;
 
 use crate::{
     app::{
+        locale::LOCALES,
         node::{create_button, create_layer, create_shortcut, create_text, create_vector_art},
         App,
     },
@@ -62,25 +63,26 @@ pub mod outbound_slot {
 mod android_ui_consts {
     pub const MAIN_MENU_HEADER_HEIGHT: f32 = 140.;
     pub const MAIN_MENU_PADDING: f32 = 80.;
-    pub const MAIN_MENU_OVERLAY_H: f32 = 920.;
+    pub const MAIN_MENU_OVERLAY_H: f32 = 1000.;
     pub const MAIN_MENU_BOX_OUTLINE_T: f32 = 2.;
     pub const MAIN_MENU_BTN_W: f32 = 240.;
     pub const MAIN_MENU_BTN_H: f32 = 240.;
     pub const MAIN_MENU_BTN_GAP: f32 = 20.;
     pub const MAIN_MENU_BTN_OUTLINE_T: f32 = 4.;
     pub const MAIN_MENU_THEME_LABEL_Y: f32 = 120.;
+    pub const MAIN_MENU_LANG_ROW_Y: f32 = 280.;
+    pub const MAIN_MENU_LANG_LABEL_Y: f32 = 320.;
     pub const MAIN_MENU_LABEL_FONTSIZE: f32 = 56.;
     pub const MAIN_MENU_CURR_THEME_FONTSIZE: f32 = 64.;
-    pub const MAIN_MENU_BTN_LABEL_X: f32 = 160.;
-    pub const MAIN_MENU_ABOUT_Y: f32 = 400.;
-    pub const MAIN_MENU_ABOUT_LABEL_Y: f32 = 440.;
-    pub const MAIN_MENU_EXIT_Y: f32 = 600.;
-    pub const MAIN_MENU_EXIT_LABEL_Y: f32 = 640.;
+    pub const MAIN_MENU_ABOUT_Y: f32 = 480.;
+    pub const MAIN_MENU_ABOUT_LABEL_Y: f32 = 520.;
+    pub const MAIN_MENU_EXIT_Y: f32 = 680.;
+    pub const MAIN_MENU_EXIT_LABEL_Y: f32 = 720.;
     pub const MAIN_MENU_EXIT_W: f32 = 440.;
     pub const MAIN_MENU_EXIT_H: f32 = 160.;
     pub const MAIN_MENU_OTHER_BG_W: f32 = 440.;
     pub const MAIN_MENU_OTHER_BG_H: f32 = 600.;
-    pub const MAIN_MENU_ABOUT_OUTLINE_W: f32 = 320.;
+    pub const MAIN_MENU_ABOUT_OUTLINE_W: f32 = 440.;
     pub const MAIN_MENU_ABOUT_OUTLINE_H: f32 = 160.;
     pub const MAIN_MENU_EXIT_OUTLINE_Y: f32 = 200.;
     pub const MAIN_MENU_EXIT_OUTLINE_H: f32 = 360.;
@@ -97,6 +99,8 @@ mod android_ui_consts {
     pub const MAIN_MENU_THEME_LABEL_W: f32 = 180.;
     /// Approximate width of the current theme name text.
     pub const MAIN_MENU_CURR_THEME_LABEL_W: f32 = 280.;
+    pub const MAIN_MENU_LANG_LABEL_W: f32 = 240.;
+    pub const MAIN_MENU_CURR_LANG_LABEL_W: f32 = 200.;
     /// Size of the centered about box.
     pub const MAIN_MENU_ABOUT_BOX_W: f32 = 640.;
     pub const MAIN_MENU_ABOUT_BOX_H: f32 = 320.;
@@ -200,25 +204,26 @@ mod ui_consts {
 mod ui_consts {
     pub const MAIN_MENU_HEADER_HEIGHT: f32 = 60.;
     pub const MAIN_MENU_PADDING: f32 = 40.;
-    pub const MAIN_MENU_OVERLAY_H: f32 = 460.;
+    pub const MAIN_MENU_OVERLAY_H: f32 = 620.;
     pub const MAIN_MENU_BOX_OUTLINE_T: f32 = 1.;
     pub const MAIN_MENU_BTN_W: f32 = 120.;
     pub const MAIN_MENU_BTN_H: f32 = 120.;
     pub const MAIN_MENU_BTN_GAP: f32 = 10.;
     pub const MAIN_MENU_BTN_OUTLINE_T: f32 = 2.;
     pub const MAIN_MENU_THEME_LABEL_Y: f32 = 60.;
+    pub const MAIN_MENU_LANG_ROW_Y: f32 = 200.;
+    pub const MAIN_MENU_LANG_LABEL_Y: f32 = 220.;
     pub const MAIN_MENU_LABEL_FONTSIZE: f32 = 28.;
     pub const MAIN_MENU_CURR_THEME_FONTSIZE: f32 = 32.;
-    pub const MAIN_MENU_BTN_LABEL_X: f32 = 80.;
-    pub const MAIN_MENU_ABOUT_Y: f32 = 200.;
-    pub const MAIN_MENU_ABOUT_LABEL_Y: f32 = 220.;
-    pub const MAIN_MENU_EXIT_Y: f32 = 300.;
-    pub const MAIN_MENU_EXIT_LABEL_Y: f32 = 320.;
+    pub const MAIN_MENU_ABOUT_Y: f32 = 360.;
+    pub const MAIN_MENU_ABOUT_LABEL_Y: f32 = 380.;
+    pub const MAIN_MENU_EXIT_Y: f32 = 460.;
+    pub const MAIN_MENU_EXIT_LABEL_Y: f32 = 480.;
     pub const MAIN_MENU_EXIT_W: f32 = 220.;
     pub const MAIN_MENU_EXIT_H: f32 = 80.;
     pub const MAIN_MENU_OTHER_BG_W: f32 = 220.;
     pub const MAIN_MENU_OTHER_BG_H: f32 = 300.;
-    pub const MAIN_MENU_ABOUT_OUTLINE_W: f32 = 160.;
+    pub const MAIN_MENU_ABOUT_OUTLINE_W: f32 = 220.;
     pub const MAIN_MENU_ABOUT_OUTLINE_H: f32 = 80.;
     pub const MAIN_MENU_EXIT_OUTLINE_Y: f32 = 100.;
     pub const MAIN_MENU_EXIT_OUTLINE_H: f32 = 180.;
@@ -234,6 +239,8 @@ mod ui_consts {
     pub const MAIN_MENU_THEME_LABEL_W: f32 = 90.;
     /// Approximate width of the current theme name text.
     pub const MAIN_MENU_CURR_THEME_LABEL_W: f32 = 140.;
+    pub const MAIN_MENU_LANG_LABEL_W: f32 = 140.;
+    pub const MAIN_MENU_CURR_LANG_LABEL_W: f32 = 120.;
     /// Size of the centered about box.
     pub const MAIN_MENU_ABOUT_BOX_W: f32 = 320.;
     pub const MAIN_MENU_ABOUT_BOX_H: f32 = 160.;
@@ -479,6 +486,8 @@ pub async fn make(
     cc.add_const_f32("MAIN_MENU_THEME_BTNS_W", MAIN_MENU_THEME_BTNS_W);
     cc.add_const_f32("MAIN_MENU_THEME_LABEL_W", MAIN_MENU_THEME_LABEL_W);
     cc.add_const_f32("MAIN_MENU_CURR_THEME_LABEL_W", MAIN_MENU_CURR_THEME_LABEL_W);
+    cc.add_const_f32("MAIN_MENU_LANG_LABEL_W", MAIN_MENU_LANG_LABEL_W);
+    cc.add_const_f32("MAIN_MENU_CURR_LANG_LABEL_W", MAIN_MENU_CURR_LANG_LABEL_W);
     cc.add_const_f32("MAIN_MENU_ABOUT_BOX_W", MAIN_MENU_ABOUT_BOX_W);
     cc.add_const_f32("MAIN_MENU_ABOUT_BOX_H", MAIN_MENU_ABOUT_BOX_H);
     cc.add_const_f32("MAIN_MENU_HEADER_HEIGHT", MAIN_MENU_HEADER_HEIGHT);
@@ -883,6 +892,213 @@ pub async fn make(
         node.setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
     main_menu_layer.link(node);
 
+    // Language switcher
+    let node = create_vector_art("lang_btn_bg");
+    let prop = node.get_property("rect").unwrap();
+    let code = cc.compile("w - MAIN_MENU_PADDING - MAIN_MENU_THEME_BTNS_W").unwrap();
+    prop.set_default_expr(0, code).unwrap();
+    prop.set_default_f32(1, MAIN_MENU_LANG_ROW_Y).unwrap();
+    prop.set_default_f32(2, MAIN_MENU_THEME_BTN_W).unwrap();
+    prop.set_default_f32(3, MAIN_MENU_THEME_BTN_H).unwrap();
+    node.set_property_bool(atom, Role::App, "is_visible", true).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
+    let mut shape = VectorShape::new();
+    shape.add_outline(
+        expr::const_f32(0.),
+        expr::const_f32(0.),
+        expr::const_f32(MAIN_MENU_THEME_BTN_W),
+        expr::const_f32(MAIN_MENU_THEME_BTN_H),
+        MAIN_MENU_BTN_OUTLINE_T,
+        rgba!(0x14AEB8ff),
+    );
+    shape.add_outline(
+        expr::const_f32(MAIN_MENU_THEME_BTN_W + MAIN_MENU_BTN_GAP),
+        expr::const_f32(0.),
+        expr::const_f32(2. * MAIN_MENU_THEME_BTN_W + MAIN_MENU_BTN_GAP),
+        expr::const_f32(MAIN_MENU_THEME_BTN_H),
+        MAIN_MENU_BTN_OUTLINE_T,
+        rgba!(0x14AEB8ff),
+    );
+    node.set_property_shape(atom, Role::App, "shape", shape).unwrap();
+    let node =
+        node.setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    main_menu_layer.link(node);
+
+    let node = create_text("lang_txt_label");
+    let prop = node.get_property("rect").unwrap();
+    prop.set_default_f32(0, MAIN_MENU_PADDING).unwrap();
+    prop.set_default_f32(1, MAIN_MENU_LANG_LABEL_Y).unwrap();
+    prop.set_default_f32(2, 1000.).unwrap();
+    prop.set_default_f32(3, 1000.).unwrap();
+    node.get_property("font_size").unwrap().set_default_f32(0, MAIN_MENU_LABEL_FONTSIZE).unwrap();
+    node.set_property_str(atom, Role::App, "text", "menu-language").unwrap();
+    let prop = node.get_property("text_color").unwrap();
+    prop.set_default_f32_multi(&rgba!(0x77FFBEff)).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
+
+    let label_node = node
+        .setup(|me| {
+            Text::new(
+                me,
+                window_scale.clone(),
+                app.renderer.clone(),
+                i18n_fish.clone(),
+                app.redraw_trigger.clone(),
+            )
+        })
+        .await;
+    main_menu_layer.link(label_node);
+
+    let node = create_text("curr_lang_label");
+    let prop = node.get_property("rect").unwrap();
+    let code = cc
+        .compile(
+            "(MAIN_MENU_PADDING + MAIN_MENU_LANG_LABEL_W \
+             + w - MAIN_MENU_PADDING - MAIN_MENU_THEME_BTNS_W) / 2 \
+             - MAIN_MENU_CURR_LANG_LABEL_W / 2",
+        )
+        .unwrap();
+    prop.set_default_expr(0, code).unwrap();
+    prop.set_default_f32(1, MAIN_MENU_LANG_LABEL_Y).unwrap();
+    prop.set_default_f32(2, 1000.).unwrap();
+    prop.set_default_f32(3, 1000.).unwrap();
+    node.get_property("font_size")
+        .unwrap()
+        .set_default_f32(0, MAIN_MENU_CURR_THEME_FONTSIZE)
+        .unwrap();
+    let setting_node = app.sg_root.lookup_node("/setting").unwrap();
+    let curr_lang = setting_node.get_property_enum("locale").unwrap();
+    node.set_property_str(atom, Role::App, "text", curr_lang).unwrap();
+    let prop = node.get_property("text_color").unwrap();
+    prop.set_default_f32_multi(&[1., 1., 1., 1.]).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
+
+    let node = node
+        .setup(|me| {
+            Text::new(
+                me,
+                window_scale.clone(),
+                app.renderer.clone(),
+                i18n_fish.clone(),
+                app.redraw_trigger.clone(),
+            )
+        })
+        .await;
+    let lang_label = PropertyStr::wrap(&node, Role::App, "text", 0).unwrap();
+    main_menu_layer.link(node);
+
+    let node = create_button("prev_lang_btn");
+    node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    node.set_property_u32(atom, Role::App, "priority", 1).unwrap();
+    let prop = node.get_property("rect").unwrap();
+    let code = cc.compile("w - MAIN_MENU_PADDING - MAIN_MENU_THEME_BTNS_W").unwrap();
+    prop.set_default_expr(0, code).unwrap();
+    prop.set_default_f32(1, MAIN_MENU_LANG_ROW_Y).unwrap();
+    prop.set_default_f32(2, MAIN_MENU_THEME_BTN_W).unwrap();
+    prop.set_default_f32(3, MAIN_MENU_THEME_BTN_H).unwrap();
+
+    let sg_root = app.sg_root.clone();
+    let redraw = app.redraw_trigger.clone();
+    let ex = app.ex.clone();
+    let (slot, recvr) = Slot::new("prev_lang_clicked");
+    node.register("click", slot).unwrap();
+    let lang_label2 = lang_label.clone();
+    let listen_click = ex.spawn(async move {
+        while recvr.recv().await.is_ok() {
+            i!("clicked prev lang");
+            let setting_node = sg_root.lookup_node("/setting").unwrap();
+            let lang_prop = PropertyEnum::wrap(&setting_node, Role::User, "locale", 0).unwrap();
+            let prev = {
+                let cur = lang_prop.get();
+                let idx = LOCALES.iter().position(|n| *n == cur).unwrap_or(0);
+                LOCALES[(idx + LOCALES.len() - 1) % LOCALES.len()]
+            };
+            let atom = &mut redraw.make_guard(gfxtag!("prev lang"));
+            lang_prop.set(atom, prev);
+            lang_label2.set(atom, prev);
+        }
+    });
+    app.tasks.lock().push(listen_click);
+
+    let node =
+        node.setup(|me| Button::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    main_menu_layer.link(node);
+
+    let node = create_button("next_lang_btn");
+    node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    node.set_property_u32(atom, Role::App, "priority", 1).unwrap();
+    let prop = node.get_property("rect").unwrap();
+    let code = cc.compile("w - MAIN_MENU_PADDING - MAIN_MENU_THEME_BTN_W").unwrap();
+    prop.set_default_expr(0, code).unwrap();
+    prop.set_default_f32(1, MAIN_MENU_LANG_ROW_Y).unwrap();
+    prop.set_default_f32(2, MAIN_MENU_THEME_BTN_W).unwrap();
+    prop.set_default_f32(3, MAIN_MENU_THEME_BTN_H).unwrap();
+
+    let sg_root = app.sg_root.clone();
+    let redraw = app.redraw_trigger.clone();
+    let ex = app.ex.clone();
+    let (slot, recvr) = Slot::new("next_lang_clicked");
+    node.register("click", slot).unwrap();
+    let listen_click = ex.spawn(async move {
+        while recvr.recv().await.is_ok() {
+            i!("clicked next lang");
+            let setting_node = sg_root.lookup_node("/setting").unwrap();
+            let lang_prop = PropertyEnum::wrap(&setting_node, Role::User, "locale", 0).unwrap();
+            let next = {
+                let cur = lang_prop.get();
+                let idx = LOCALES.iter().position(|n| *n == cur).unwrap_or(0);
+                LOCALES[(idx + 1) % LOCALES.len()]
+            };
+            let atom = &mut redraw.make_guard(gfxtag!("next lang"));
+            lang_prop.set(atom, next);
+            lang_label.set(atom, next);
+        }
+    });
+    app.tasks.lock().push(listen_click);
+
+    let node =
+        node.setup(|me| Button::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    main_menu_layer.link(node);
+
+    let lang_arrow_y = MAIN_MENU_LANG_ROW_Y + MAIN_MENU_THEME_BTN_H / 2.;
+    let node = create_vector_art("prev_lang_arrow");
+    let prop = node.get_property("rect").unwrap();
+    let code = cc
+        .compile("w - MAIN_MENU_PADDING - MAIN_MENU_THEME_BTNS_W + MAIN_MENU_THEME_BTN_W / 2")
+        .unwrap();
+    prop.set_default_expr(0, code).unwrap();
+    prop.set_default_f32(1, lang_arrow_y).unwrap();
+    prop.set_default_f32(2, 30. * MAIN_MENU_THEME_ARROW_SCALE).unwrap();
+    prop.set_default_f32(3, 30. * MAIN_MENU_THEME_ARROW_SCALE).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
+    let mut shape = VectorShape::new();
+    shape.add_line(Point::new(-12., 0.), Point::new(7.5, -15.), 1., rgba!(0x00F0FFff));
+    shape.add_line(Point::new(-12., 0.), Point::new(7.5, 15.), 1., rgba!(0x00F0FFff));
+    let shape = shape.scaled(MAIN_MENU_THEME_ARROW_SCALE);
+    node.set_property_shape(atom, Role::App, "shape", shape).unwrap();
+    let node =
+        node.setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    main_menu_layer.link(node);
+
+    let node = create_vector_art("next_lang_arrow");
+    let prop = node.get_property("rect").unwrap();
+    let code = cc.compile("w - MAIN_MENU_PADDING - MAIN_MENU_THEME_BTN_W / 2").unwrap();
+    prop.set_default_expr(0, code).unwrap();
+    prop.set_default_f32(1, lang_arrow_y).unwrap();
+    prop.set_default_f32(2, 30. * MAIN_MENU_THEME_ARROW_SCALE).unwrap();
+    prop.set_default_f32(3, 30. * MAIN_MENU_THEME_ARROW_SCALE).unwrap();
+    node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
+    let mut shape = VectorShape::new();
+    shape.add_line(Point::new(12., 0.), Point::new(-7.5, -15.), 1., rgba!(0x00F0FFff));
+    shape.add_line(Point::new(12., 0.), Point::new(-7.5, 15.), 1., rgba!(0x00F0FFff));
+    let shape = shape.scaled(MAIN_MENU_THEME_ARROW_SCALE);
+    node.set_property_shape(atom, Role::App, "shape", shape).unwrap();
+    let node =
+        node.setup(|me| VectorArt::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
+    main_menu_layer.link(node);
+
     let node = create_button("about_btn");
     node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
@@ -890,8 +1106,8 @@ pub async fn make(
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, MAIN_MENU_PADDING).unwrap();
     prop.set_default_f32(1, MAIN_MENU_ABOUT_Y).unwrap();
-    prop.set_default_f32(2, MAIN_MENU_BTN_W).unwrap();
-    prop.set_default_f32(3, MAIN_MENU_BTN_H).unwrap();
+    prop.set_default_f32(2, MAIN_MENU_ABOUT_OUTLINE_W).unwrap();
+    prop.set_default_f32(3, MAIN_MENU_ABOUT_OUTLINE_H).unwrap();
 
     let sg_root = app.sg_root.clone();
     let redraw = app.redraw_trigger.clone();
@@ -989,12 +1205,13 @@ pub async fn make(
 
     let node = create_text("about_btn_label");
     let prop = node.get_property("rect").unwrap();
-    prop.set_default_f32(0, MAIN_MENU_BTN_LABEL_X).unwrap();
+    prop.set_default_f32(0, MAIN_MENU_PADDING).unwrap();
     prop.set_default_f32(1, MAIN_MENU_ABOUT_LABEL_Y).unwrap();
-    prop.set_default_f32(2, 1000.).unwrap();
+    prop.set_default_f32(2, MAIN_MENU_ABOUT_OUTLINE_W).unwrap();
     prop.set_default_f32(3, 1000.).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, MAIN_MENU_LABEL_FONTSIZE).unwrap();
     node.set_property_str(atom, Role::App, "text", "menu-about").unwrap();
+    node.set_property_enum(atom, Role::App, "text_align", "center").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&rgba!(0x14AEB8ff)).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
@@ -1015,12 +1232,13 @@ pub async fn make(
 
     let node = create_text("exit_btn_label");
     let prop = node.get_property("rect").unwrap();
-    prop.set_default_f32(0, MAIN_MENU_BTN_LABEL_X).unwrap();
+    prop.set_default_f32(0, MAIN_MENU_PADDING).unwrap();
     prop.set_default_f32(1, MAIN_MENU_EXIT_LABEL_Y).unwrap();
-    prop.set_default_f32(2, 1000.).unwrap();
+    prop.set_default_f32(2, MAIN_MENU_EXIT_W).unwrap();
     prop.set_default_f32(3, 1000.).unwrap();
     node.get_property("font_size").unwrap().set_default_f32(0, MAIN_MENU_LABEL_FONTSIZE).unwrap();
     node.set_property_str(atom, Role::App, "text", "menu-exit-app").unwrap();
+    node.set_property_enum(atom, Role::App, "text_align", "center").unwrap();
     let prop = node.get_property("text_color").unwrap();
     prop.set_default_f32_multi(&rgba!(0xFF284Eff)).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();

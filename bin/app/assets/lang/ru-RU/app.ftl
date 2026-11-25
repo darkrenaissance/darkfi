@@ -2,6 +2,7 @@
 menu-channels-title = КАНАЛЫ
 menu-contacts-title = КОНТАКТЫ
 menu-theme = ТЕМА
+menu-language = ЯЗЫК
 menu-about = о программе
 menu-exit-app = выход
 

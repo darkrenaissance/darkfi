@@ -2,8 +2,9 @@
 menu-channels-title = CANALES
 menu-contacts-title = CONTACTOS
 menu-theme = TEMA
+menu-language = IDIOMA
 menu-about = acerca de
-menu-exit-app = salir de la aplicación
+menu-exit-app = salir
 
 # Channel / contact menus
 menu-your-public-key = TU CLAVE PÚBLICA
