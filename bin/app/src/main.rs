@@ -120,6 +120,8 @@ struct God {
     cv_app_is_setup: Arc<CondVar>,
     app: AppPtr,
 
+    app_db: AppDbPtr,
+
     /// This is the main rendering API used to send commands to the gfx subsystem.
     /// We have a ref here so the gfx subsystem can increment the epoch counter.
     renderer: gfx::Renderer,
@@ -212,6 +214,7 @@ impl God {
             let ex = bg_ex.clone();
             let cv = cv_app_is_setup.clone();
             let redraw = app.redraw_trigger.clone();
+            let app_db = app_db.clone();
             let plug_task = bg_ex.spawn(async move {
                 load_plugins(ex, sg_root, redraw, cv, kv_db, app_db).await;
             });
@@ -226,6 +229,7 @@ impl God {
             _fg_ex: fg_ex,
             cv_app_is_setup,
             app,
+            app_db,
 
             renderer,
             method_recv,

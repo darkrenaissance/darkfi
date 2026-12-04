@@ -65,6 +65,12 @@ setting-locale-title = 语言
 setting-locale-desc = 应用界面使用的语言。
 setting-win-scale-title = 界面缩放
 setting-win-scale-desc = 缩放所有界面元素。
+setting-win-sample-count-title = 抗锯齿 (MSAA)
+setting-win-sample-count-desc =
+    用于多重采样抗锯齿 (MSAA) 的采样数。
+
+    数值越高,边缘越平滑,但会消耗 GPU 性能。设为 1 表示禁用抗锯齿。
+    重启应用后生效。
 setting-audio-master-volume-title = 主音量
 setting-audio-master-volume-desc =
     应用声音与通知的整体音量,范围 0(静音)到 100。

@@ -66,6 +66,12 @@ setting-locale-title = Idioma
 setting-locale-desc = Idioma que se usa en toda la aplicación.
 setting-win-scale-title = Escala de la ventana
 setting-win-scale-desc = Escala todos los elementos de la interfaz.
+setting-win-sample-count-title = Suavizado (MSAA)
+setting-win-sample-count-desc =
+    Número de muestras usadas para el suavizado multimuestra (MSAA).
+
+    Los valores más altos suavizan los bordes dentados a costa de rendimiento
+    de la GPU. 1 lo desactiva. Surte efecto tras reiniciar la app.
 setting-audio-master-volume-title = Volumen general
 setting-audio-master-volume-desc =
     Volumen global de los sonidos y notificaciones de la aplicación, de 0 (silenciado) a 100.

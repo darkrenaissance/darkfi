@@ -66,6 +66,12 @@ setting-locale-title = Idioma
 setting-locale-desc = Idioma usado em toda a app.
 setting-win-scale-title = Escala da janela
 setting-win-scale-desc = Dimensiona todos os elementos da interface.
+setting-win-sample-count-title = Antisserrilhado (MSAA)
+setting-win-sample-count-desc =
+    Número de amostras usadas no antisserrilhado por multi-amostragem (MSAA).
+
+    Valores mais altos suavizam os bordos serrilhados ao custo de desempenho
+    da GPU. 1 desativa o antisserrilhado. Tem efeito após reiniciar a app.
 setting-audio-master-volume-title = Volume geral
 setting-audio-master-volume-desc =
     Volume geral dos sons e notificações da app, de 0 (silêncio) a 100.

@@ -66,6 +66,12 @@ setting-locale-title = Langue
 setting-locale-desc = Langue utilisée dans toute l'application.
 setting-win-scale-title = Échelle de la fenêtre
 setting-win-scale-desc = Met à l'échelle tous les éléments de l'interface.
+setting-win-sample-count-title = Anticrénelage (MSAA)
+setting-win-sample-count-desc =
+    Nombre d'échantillons utilisés pour l'anticrénelage par multiéchantillonnage (MSAA).
+
+    Des valeurs plus élevées lissent les bords crénelés au prix des performances
+    du GPU. 1 désactive l'anticrénelage. Prend effet après le redémarrage de l'app.
 setting-audio-master-volume-title = Volume général
 setting-audio-master-volume-desc =
     Volume général des sons et notifications de l'application, de 0 (muet) à 100.

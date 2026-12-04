@@ -66,6 +66,12 @@ setting-locale-title = Language
 setting-locale-desc = Language used across the app.
 setting-win-scale-title = Window scale
 setting-win-scale-desc = Scales all interface elements.
+setting-win-sample-count-title = Antialiasing (MSAA)
+setting-win-sample-count-desc =
+    Number of samples used for multisample antialiasing (MSAA).
+
+    Higher values give smoother edges at a GPU performance cost. 1 disables
+    antialiasing. Takes effect after restarting the app.
 setting-audio-master-volume-title = Master volume
 setting-audio-master-volume-desc =
     Overall loudness of app sounds and notifications, from 0 (muted) to 100.

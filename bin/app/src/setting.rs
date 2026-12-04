@@ -25,6 +25,7 @@ use crate::{
     app::locale::{DEFAULT_LOCALE, LOCALES},
     db::AppDbPtr,
     error::{Error, Result},
+    gfx::probe_sample_counts,
     prop::{
         Property, PropertyAtomicGuard, PropertyPermission, PropertyPtr, PropertySubType,
         PropertyType, PropertyValue, Role,
@@ -221,6 +222,25 @@ pub fn create_setting(name: &str) -> (SceneNode, BTreeMap<String, SettingSpec>) 
             widget: Widget::Slider { min: 0.8, max: 1.2, step: 0.02 },
             title: Some("setting-win-scale-title"),
             desc: Some("setting-win-scale-desc"),
+        },
+    );
+    node.add_property(prop).unwrap();
+
+    let sample_counts = probe_sample_counts();
+    let mut prop = Property::new(
+        "win.sample_count",
+        PropertyType::Enum,
+        PropertySubType::Null,
+        PropertyPermission::default(),
+    );
+    prop.set_enum_items(sample_counts.iter().map(|n| n.to_string()).collect()).unwrap();
+    prop.set_default_enum(0, (*sample_counts.last().unwrap()).min(8).to_string()).unwrap();
+    specs.insert(
+        prop.name.clone(),
+        SettingSpec {
+            widget: Widget::Dropdown,
+            title: Some("setting-win-sample-count-title"),
+            desc: Some("setting-win-sample-count-desc"),
         },
     );
     node.add_property(prop).unwrap();

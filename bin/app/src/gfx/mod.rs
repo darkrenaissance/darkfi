@@ -21,20 +21,25 @@ use darkfi_serial::{
     SerialDecodable, SerialEncodable, VarInt,
 };
 #[cfg(target_os = "android")]
-use miniquad::native::egl;
+use miniquad::native::egl::{
+    self, EGLConfig, EGLint, LibEgl, EGL_BLUE_SIZE, EGL_DEPTH_SIZE, EGL_GREEN_SIZE, EGL_RED_SIZE,
+    EGL_SAMPLES, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+};
 use miniquad::{
     conf, window, Bindings, BufferSource, BufferType, BufferUsage, EventHandler, KeyCode, KeyMods,
     MouseButton, PassAction, Pipeline, RenderPass, RenderingBackend, TextureFormat, TextureKind,
     TextureParams, TextureWrap, TouchPhase, UniformType,
 };
+#[cfg(target_os = "android")]
+use std::ptr::null_mut;
 use std::{
     collections::HashMap,
     fs::File,
-    io::Write,
+    io::{Cursor, Write},
     path::PathBuf,
     sync::{
         atomic::{AtomicU32, Ordering},
-        Arc,
+        Arc, OnceLock,
     },
 };
 
@@ -1370,6 +1375,59 @@ impl EventHandler for Stage {
 /// Used in the `Conf` and restored in `window_restored_event`.
 const SLEEP_INTERVAL_MS: u32 = 40;
 
+// TODO: Not urgent, maybe displace it directly into miniquad later
+/// The multisample counts the device's window configs support.
+pub fn probe_sample_counts() -> Vec<i32> {
+    static COUNTS: OnceLock<Vec<i32>> = OnceLock::new();
+    COUNTS.get_or_init(|| unsafe { probe_impl() }).clone()
+}
+
+#[cfg(target_os = "android")]
+unsafe fn probe_impl() -> Vec<i32> {
+    let libegl = LibEgl::try_load().unwrap();
+    let display = (libegl.eglGetDisplay)(null_mut());
+    // No display.
+    if (libegl.eglInitialize)(display, null_mut(), null_mut()) == 0 {
+        return vec![1];
+    }
+
+    let mut cfgs: [EGLConfig; 64] = [null_mut(); 64];
+    let mut n: EGLint = 0;
+    (libegl.eglGetConfigs)(display, cfgs.as_mut_ptr() as _, 64, &mut n);
+
+    let attrib = |config, name: u32, val: &mut i32| {
+        (libegl.eglGetConfigAttrib)(display, config, name as _, val) == 1
+    };
+
+    let mut found: Vec<i32> = vec![1];
+    for &config in &cfgs[..n as usize] {
+        let (mut r, mut g, mut b, mut d, mut st, mut s) = (0, 0, 0, 0, 0, 0);
+        // Imitates miniquad's own window config request
+        // (src/native/egl.rs, create_egl_context:189-194).
+        if attrib(config, EGL_RED_SIZE, &mut r) &&
+            attrib(config, EGL_GREEN_SIZE, &mut g) &&
+            attrib(config, EGL_BLUE_SIZE, &mut b) &&
+            attrib(config, EGL_DEPTH_SIZE, &mut d) &&
+            attrib(config, EGL_SURFACE_TYPE, &mut st) &&
+            attrib(config, EGL_SAMPLES, &mut s) &&
+            st & EGL_WINDOW_BIT as i32 != 0 &&
+            (r, g, b) == (8, 8, 8) &&
+            d >= 16 &&
+            s > 1
+        {
+            found.push(s);
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+#[cfg(not(target_os = "android"))]
+unsafe fn probe_impl() -> Vec<i32> {
+    vec![1, 2, 4, 8, 16]
+}
+
 pub fn run_gui(linux_backend: miniquad::conf::LinuxBackend) {
     let mut window_width = 1024;
     let mut window_height = 768;
@@ -1379,12 +1437,24 @@ pub fn run_gui(linux_backend: miniquad::conf::LinuxBackend) {
     }
     debug!(target: "gfx", "Window size {window_width} x {window_height}");
 
+    let sample_counts = probe_sample_counts();
+    let god = GOD.get().unwrap();
+    let persisted = smol::block_on(god.app_db.setting_get("win.sample_count", 0))
+        .ok()
+        .flatten()
+        .and_then(|data| String::decode(&mut Cursor::new(&data)).ok())
+        .and_then(|val| val.parse::<i32>().ok())
+        .filter(|n| sample_counts.contains(n));
+    let sample_count = persisted.unwrap_or_else(|| (*sample_counts.last().unwrap()).min(8));
+    debug!(target: "gfx", "MSAA sample count {sample_count}");
+
     let mut conf = miniquad::conf::Conf {
         window_title: "DarkFi".to_string(),
         window_width,
         window_height,
         high_dpi: true,
         window_resizable: true,
+        sample_count,
         platform: miniquad::conf::Platform {
             linux_backend,
             #[cfg(target_os = "android")]

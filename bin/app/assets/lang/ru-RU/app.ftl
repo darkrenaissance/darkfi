@@ -66,6 +66,13 @@ setting-locale-title = Язык
 setting-locale-desc = Язык интерфейса приложения.
 setting-win-scale-title = Масштаб окна
 setting-win-scale-desc = Масштабирует все элементы интерфейса.
+setting-win-sample-count-title = Сглаживание (MSAA)
+setting-win-sample-count-desc =
+    Количество выборок для мультисэмплового сглаживания (MSAA).
+
+    Более высокие значения дают более гладкие края ценой производительности
+    GPU. Значение 1 отключает сглаживание. Вступает в силу после перезапуска
+    приложения.
 setting-audio-master-volume-title = Общая громкость
 setting-audio-master-volume-desc =
     Общая громкость звуков и уведомлений приложения, от 0 (тихо) до 100.
