@@ -45,6 +45,8 @@ linux: build-release
 win64-msvc: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
 	PATH="$(shell pwd)/release/win:$$PATH" $(CARGO) xwin build --no-default-features --release --target x86_64-pc-windows-msvc $(RELEASE_FEATURES)
 	-mv target/x86_64-pc-windows-msvc/release/darkfi-app.exe .
+win64-release: win64-msvc
+	cd release/win && ./package.sh
 android: $(SRC) $(PROOFS_BIN) fonts assets/forest_720x1280.mp4
 	podman run -v $(shell pwd)/../../:/root/darkfi -w /root/darkfi/bin/app/ -t apk cargo quad-apk build --no-default-features --release $(RELEASE_FEATURES)
 	-mv $(RELEASE_APK) darkfi-app.apk

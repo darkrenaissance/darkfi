@@ -7,3 +7,4 @@ src/build_info.rs
 *.ttf
 *.zip
 /assets
+release/win/signing.env

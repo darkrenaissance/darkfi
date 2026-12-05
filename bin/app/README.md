@@ -49,6 +49,17 @@ install [Microsoft Visual C++ Redistributable][msvc++].
 [cargo-xwin]: https://github.com/rust-cross/cargo-xwin
 [msvc++]: https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#visual-studio-2015-2017-2019-and-2022
 
+## Windows release signing
+
+Release artifacts are Authenticode-signed via [jsign] through Azure
+Artifact Signing, driven by `release/win/package.sh`.
+`make win64-release` signs, verifies, and packages in one command.
+
+Credentials in `release/win/signing.env`.
+Requires [jsign] and `osslsigncode` on PATH.
+
+[jsign]: https://github.com/ebourg/jsign
+
 # MacOS
 
 Building for MacOS is done on a Mac. The `macos` target builds a
