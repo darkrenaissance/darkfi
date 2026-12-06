@@ -1556,6 +1556,11 @@ impl BaseEdit {
             return
         }
 
+        if !self.is_focused.get() {
+            ed!("handle_android_event: DROP unfocused state={state:?}");
+            return
+        }
+
         // A handle drag owns the selection. Our own `set_selection` calls
         // push state to the IME and Android's input connection echoes it
         // back, sometimes normalized to a collapsed (cursor-only)
