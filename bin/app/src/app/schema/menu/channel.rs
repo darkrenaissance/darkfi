@@ -1282,19 +1282,16 @@ pub async fn make(
 
     // Setup add_channel button handler now that menu_node exists
     let app_db2 = app_db.clone();
-    let nickedit2 = nickedit_node.clone();
-    let secedit2 = secedit_node.clone();
     let menu_prop2 = menu_node.get_property("items").unwrap();
     let redraw2 = app.redraw_trigger.clone();
     let sg_root2 = app.sg_root.clone();
     let channel_vis2 = channel_is_visible.clone();
+    let name_prop = nickedit_node.get_property("text").unwrap();
+    let secret_prop = secedit_node.get_property("text").unwrap();
 
     let save_channel = app.ex.spawn(async move {
         while let Ok(_) = addchannel_recvr.recv().await {
-            let name_prop = nickedit2.get_property("text").unwrap();
             let name = name_prop.get_str(0).unwrap();
-
-            let secret_prop = secedit2.get_property("text").unwrap();
             let secret = secret_prop.get_str(0).unwrap();
 
             if name.is_empty() {
@@ -1327,12 +1324,9 @@ pub async fn make(
 
             i!("Successfully saved channel: {}", channel_name);
 
-            let atom = &mut redraw2.make_guard(gfxtag!("clear_channel_fields"));
+            // Clear the inputs
             name_prop.set_str(atom, Role::App, 0, "").unwrap();
             secret_prop.set_str(atom, Role::App, 0, "").unwrap();
-
-            nickedit2.call_method("unfocus", vec![]).await.unwrap();
-            secedit2.call_method("unfocus", vec![]).await.unwrap();
 
             // Jump straight into the freshly added channel
             join_and_open_chat(&sg_root2, &channel_name, &channel_vis2, &redraw2).await;
@@ -1340,6 +1334,27 @@ pub async fn make(
     });
 
     app.tasks.lock().push(save_channel);
+
+    let channel_vis3 = channel_is_visible.clone();
+    let vis_sub = channel_vis3.prop().subscribe_modify();
+    let nickedit3 = nickedit_node.clone();
+    let secedit3 = secedit_node.clone();
+    let redraw3 = app.redraw_trigger.clone();
+    let listen_reset = app.ex.spawn(async move {
+        while let Ok(_) = vis_sub.receive().await {
+            let visible = channel_vis3.get();
+
+            let atom = &mut redraw3.make_guard(gfxtag!("channels visibility"));
+            nickedit3.set_property_bool(atom, Role::App, "is_active", visible).unwrap();
+            secedit3.set_property_bool(atom, Role::App, "is_active", visible).unwrap();
+
+            if !visible {
+                nickedit3.call_method("unfocus", vec![]).await.unwrap();
+                secedit3.call_method("unfocus", vec![]).await.unwrap();
+            }
+        }
+    });
+    app.tasks.lock().push(listen_reset);
 
     // Connect cancel/done buttons and edit_active signal
     btns.connect_edit_handlers(app, &menu_node, None);

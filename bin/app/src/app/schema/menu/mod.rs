@@ -433,11 +433,22 @@ pub async fn make(
     let contact_is_visible =
         PropertyBool::wrap(&contact_layer, Role::App, "is_visible", 0).unwrap();
     let menulayer_is_visible1 = menulayer_is_visible.clone();
+    let sg_root1 = app.sg_root.clone();
     let listen_click = app.ex.spawn(async move {
         while let Ok(_) = recvr.recv().await {
             let atom = &mut redraw.make_guard(gfxtag!("write_click"));
             contact_is_visible.set(atom, true);
             menulayer_is_visible1.set(atom, false);
+
+            for (path, prop) in [
+                ("/window/content/chat/contact_screen_layer/content_area/nick_edit", "text"),
+                ("/window/content/chat/contact_screen_layer/content_area/secret_edit", "text"),
+                ("/window/content/chat/channel_screen_layer/content_area/nick_edit", "text"),
+                ("/window/content/chat/channel_screen_layer/content_area/secret_edit", "text"),
+            ] {
+                let node = sg_root1.lookup_node(path).unwrap();
+                node.set_property_str(atom, Role::App, prop, "").unwrap();
+            }
         }
     });
     app.tasks.lock().push(listen_click);

@@ -1447,18 +1447,16 @@ pub async fn make(
 
     // "add contact" button handler: persist the contact and notify the plugin
     let app_db2 = app_db.clone();
-    let nickedit2 = nickedit_node.clone();
-    let secedit2 = secedit_node.clone();
     let menu_prop2 = menu_node.get_property("items").unwrap();
     let redraw2 = app.redraw_trigger.clone();
     let sg_root2 = app.sg_root.clone();
     let contact_vis2 = contact_is_visible.clone();
+    let name_prop = nickedit_node.get_property("text").unwrap();
+    let public_prop = secedit_node.get_property("text").unwrap();
 
     let save_contact = app.ex.spawn(async move {
         while let Ok(_) = addcontact_recvr.recv().await {
-            let name_prop = nickedit2.get_property("text").unwrap();
             let name = name_prop.get_str(0).unwrap();
-            let public_prop = secedit2.get_property("text").unwrap();
             let public_str = public_prop.get_str(0).unwrap();
 
             if name.is_empty() {
@@ -1487,17 +1485,35 @@ pub async fn make(
             menu_prop2.push_str(atom, Role::App, &contact_name).unwrap();
             i!("Successfully saved contact: {}", contact_name);
 
-            let atom = &mut redraw2.make_guard(gfxtag!("clear_contact_fields"));
+            // Clear the inputs
             name_prop.set_str(atom, Role::App, 0, "").unwrap();
             public_prop.set_str(atom, Role::App, 0, "").unwrap();
-
-            nickedit2.call_method("unfocus", vec![]).await.unwrap();
-            secedit2.call_method("unfocus", vec![]).await.unwrap();
 
             join_and_open_chat(&sg_root2, &contact_name, &contact_vis2, &redraw2).await;
         }
     });
     app.tasks.lock().push(save_contact);
+
+    let contact_vis3 = contact_is_visible.clone();
+    let vis_sub = contact_vis3.prop().subscribe_modify();
+    let nickedit3 = nickedit_node.clone();
+    let secedit3 = secedit_node.clone();
+    let redraw3 = app.redraw_trigger.clone();
+    let listen_reset = app.ex.spawn(async move {
+        while let Ok(_) = vis_sub.receive().await {
+            let visible = contact_vis3.get();
+
+            let atom = &mut redraw3.make_guard(gfxtag!("contacts visibility"));
+            nickedit3.set_property_bool(atom, Role::App, "is_active", visible).unwrap();
+            secedit3.set_property_bool(atom, Role::App, "is_active", visible).unwrap();
+
+            if !visible {
+                nickedit3.call_method("unfocus", vec![]).await.unwrap();
+                secedit3.call_method("unfocus", vec![]).await.unwrap();
+            }
+        }
+    });
+    app.tasks.lock().push(listen_reset);
 
     // Selecting a contact opens (creating if needed) its DM chat layer
     let (slot, recvr) = Slot::new("contact_selected");
