@@ -1215,6 +1215,12 @@ pub async fn make(
         let redraw = redraw2.clone();
         async move {
             let mut text = editz_text.get();
+
+            // Empty body: no-op
+            if text.trim().is_empty() {
+                return
+            }
+
             let channel = chatview_node.get_property_str("channel").unwrap_or_default();
             trace!(target: "app::chat", "send to channel: {channel}");
             {
