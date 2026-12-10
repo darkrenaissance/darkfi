@@ -166,7 +166,7 @@ pub async fn make(
     prop.set_default_expr(2, expr::load_var("w")).unwrap();
     prop.set_default_expr(3, expr::load_var("h")).unwrap();
     contact_layer.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
-    contact_layer.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    contact_layer.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
     let contact_layer = contact_layer
         .setup(|me| Layer::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
         .await;
@@ -182,7 +182,7 @@ pub async fn make(
     prop.set_default_expr(2, expr::load_var("w")).unwrap();
     prop.set_default_expr(3, expr::load_var("h")).unwrap();
     channel_layer.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
-    channel_layer.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
+    channel_layer.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
     let channel_layer = channel_layer
         .setup(|me| Layer::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
         .await;
