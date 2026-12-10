@@ -35,8 +35,8 @@ pub struct Channel {
 
 use super::{
     super::chat, edit_buttons, edit_switch::edit_switch, join_and_open_chat, read_joined_channels,
-    setup_add_button_validity, valid_key, write_joined_channels, BTN_TEXT_Y, CHANNEL_ITEM_HEIGHT,
-    MENU_BTN_W_L,
+    setup_add_button_validity, valid_key, write_joined_channels, BTN_PAD_X, BTN_TEXT_Y,
+    CHANNEL_ITEM_HEIGHT,
 };
 use crate::{
     app::{
@@ -187,7 +187,7 @@ pub async fn make(
     cc.add_const_f32("CHANNELS_TAB_LABEL_X", CHANNELS_TAB_LABEL_X);
     cc.add_const_f32("CHANNELS_TAB_ICON_X", CHANNELS_TAB_ICON_X);
     cc.add_const_f32("CONTENT_OUTLINE_SIZE", CONTENT_OUTLINE_SIZE);
-    cc.add_const_f32("MENU_BTN_W_L", MENU_BTN_W_L);
+    cc.add_const_f32("BTN_PAD_X", BTN_PAD_X);
     cc.add_const_f32("COPY_WIDTH", COPY_WIDTH);
     cc.add_const_f32("COPY_BTN_SIZE", COPY_BTN_SIZE);
     cc.add_const_f32("CHANNEL_ITEM_HEIGHT", CHANNEL_ITEM_HEIGHT);
@@ -296,6 +296,7 @@ pub async fn make(
         .setup(|me| Layer::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
         .await;
     content.link(content_area.clone());
+    let content_area_rect_prop = content_area.get_property("rect").unwrap();
 
     // Channels label bg
     let node = create_vector_art("channels_label_bg");
@@ -992,13 +993,37 @@ pub async fn make(
         node.setup(|me| Button::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
     content_area.link(node);
 
+    // Add-channel button
+    let label_node = create_text("add_channel");
+    let prop = label_node.get_property("rect").unwrap();
+    prop.set_default_f32(0, BTN_PAD_X).unwrap();
+    prop.set_default_f32(1, BTN_TEXT_Y).unwrap();
+    prop.set_default_expr(2, cc.compile("avail_w").unwrap()).unwrap();
+    prop.add_depend(Role::App, &content_area_rect_prop, 2, "avail_w");
+    prop.set_default_f32(3, CHATEDIT_HEIGHT).unwrap();
+    label_node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
+    label_node.get_property("font_size").unwrap().set_default_f32(0, BTN_FONTSIZE).unwrap();
+    label_node.set_property_str(atom, Role::App, "text", "menu-add-channel").unwrap();
+
+    let prop = label_node.get_property("text_color").unwrap();
+    // The add buttons start greyed out until name and key are valid
+    prop.set_default_f32_multi(&[
+        COLOR_INACTIVE[0],
+        COLOR_INACTIVE[1],
+        COLOR_INACTIVE[2],
+        COLOR_INACTIVE[3],
+    ])
+    .unwrap();
+    let addchannel_label_w_prop = label_node.get_property("content_size").unwrap();
+
     let node = create_layer("addchannel_btn_layer");
     let prop = node.get_property("rect").unwrap();
-    let code = cc.compile("w - CHATEDIT_PAD - MENU_BTN_W_L - 45").unwrap();
+    let code = cc.compile("w - CHATEDIT_PAD - (add_label_w + 2. * BTN_PAD_X)").unwrap();
     prop.set_default_expr(0, code).unwrap();
+    prop.add_depend(Role::App, &addchannel_label_w_prop, 0, "add_label_w");
     let code = cc.compile("LABEL_LINESPACE + 3. * CHATEDIT_PAD + 2. * CHATEDIT_HEIGHT").unwrap();
     prop.set_default_expr(1, code).unwrap();
-    let code = cc.compile("MENU_BTN_W_L + 45").unwrap();
+    let code = cc.compile("add_label_w + 2. * BTN_PAD_X").unwrap();
     prop.set_default_expr(2, code).unwrap();
     prop.set_default_f32(3, CHATEDIT_HEIGHT * 0.95).unwrap();
     node.set_property_bool(atom, Role::App, "is_visible", true).unwrap();
@@ -1020,7 +1045,7 @@ pub async fn make(
     shape.add_outline(
         expr::const_f32(0.),
         expr::const_f32(0.),
-        expr::const_f32(MENU_BTN_W_L + 45.),
+        expr::load_var("w"),
         expr::load_var("h"),
         CONTENT_OUTLINE_SIZE,
         COLOR_CYAN,
@@ -1047,7 +1072,7 @@ pub async fn make(
     shape.add_outline(
         expr::const_f32(0.),
         expr::const_f32(0.),
-        expr::const_f32(MENU_BTN_W_L + 45.),
+        expr::load_var("w"),
         expr::load_var("h"),
         CONTENT_OUTLINE_SIZE,
         COLOR_INACTIVE,
@@ -1064,8 +1089,7 @@ pub async fn make(
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, 0.).unwrap();
     prop.set_default_f32(1, 0.).unwrap();
-    let code = cc.compile("MENU_BTN_W_L + 45").unwrap();
-    prop.set_default_expr(2, code).unwrap();
+    prop.set_default_expr(2, expr::load_var("w")).unwrap();
     prop.set_default_f32(3, CHATEDIT_HEIGHT).unwrap();
 
     let (slot, addchannel_recvr) = Slot::new("add_channel_clicked_handler");
@@ -1077,30 +1101,7 @@ pub async fn make(
 
     let addchannel_btn = node;
 
-    let node = create_text("add_channel");
-    let prop = node.get_property("rect").unwrap();
-    prop.set_default_f32(0, 0.).unwrap();
-    prop.set_default_f32(1, BTN_TEXT_Y).unwrap();
-    prop.set_default_f32(2, MENU_BTN_W_L + 45.).unwrap();
-    prop.set_default_f32(3, CHATEDIT_HEIGHT).unwrap();
-    node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
-    node.get_property("font_size").unwrap().set_default_f32(0, BTN_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "menu-add-channel").unwrap();
-    let prop = node.get_property("text_align").unwrap();
-    prop.set_enum(atom, Role::App, 0, "center").unwrap();
-
-    let prop = node.get_property("text_color").unwrap();
-    // The add buttons start greyed out until name and key are valid; the
-    // validity watcher below flips this to cyan.
-    prop.set_default_f32_multi(&[
-        COLOR_INACTIVE[0],
-        COLOR_INACTIVE[1],
-        COLOR_INACTIVE[2],
-        COLOR_INACTIVE[3],
-    ])
-    .unwrap();
-
-    let node = node
+    let node = label_node
         .setup(|me| {
             Text::new(
                 me,
@@ -1128,13 +1129,29 @@ pub async fn make(
     );
 
     // Generate-secret button: mirrors add-channel button, positioned on the left.
+    let label_node = create_text("gen_secret");
+    let prop = label_node.get_property("rect").unwrap();
+    prop.set_default_f32(0, BTN_PAD_X).unwrap();
+    prop.set_default_f32(1, BTN_TEXT_Y).unwrap();
+    prop.set_default_expr(2, cc.compile("avail_w").unwrap()).unwrap();
+    prop.add_depend(Role::App, &content_area_rect_prop, 2, "avail_w");
+    prop.set_default_f32(3, CHATEDIT_HEIGHT).unwrap();
+    label_node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
+    label_node.get_property("font_size").unwrap().set_default_f32(0, BTN_FONTSIZE).unwrap();
+    label_node.set_property_str(atom, Role::App, "text", "menu-generate-key").unwrap();
+    let prop = label_node.get_property("text_color").unwrap();
+    prop.set_default_f32_multi(&[COLOR_CYAN[0], COLOR_CYAN[1], COLOR_CYAN[2], COLOR_CYAN[3]])
+        .unwrap();
+    let gen_label_w_prop = label_node.get_property("content_size").unwrap();
+
     let node = create_layer("gensecret_btn_layer");
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, CHATEDIT_PAD).unwrap();
     let code = cc.compile("LABEL_LINESPACE + 3. * CHATEDIT_PAD + 2. * CHATEDIT_HEIGHT").unwrap();
     prop.set_default_expr(1, code).unwrap();
-    let code = cc.compile("MENU_BTN_W_L + 45").unwrap();
+    let code = cc.compile("gen_label_w + 2. * BTN_PAD_X").unwrap();
     prop.set_default_expr(2, code).unwrap();
+    prop.add_depend(Role::App, &gen_label_w_prop, 0, "gen_label_w");
     prop.set_default_f32(3, CHATEDIT_HEIGHT * 0.95).unwrap();
     node.set_property_bool(atom, Role::App, "is_visible", true).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
@@ -1155,7 +1172,7 @@ pub async fn make(
     shape.add_outline(
         expr::const_f32(0.),
         expr::const_f32(0.),
-        expr::const_f32(MENU_BTN_W_L + 45.),
+        expr::load_var("w"),
         expr::load_var("h"),
         CONTENT_OUTLINE_SIZE,
         COLOR_CYAN,
@@ -1170,8 +1187,7 @@ pub async fn make(
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, 0.).unwrap();
     prop.set_default_f32(1, 0.).unwrap();
-    let code = cc.compile("MENU_BTN_W_L + 45").unwrap();
-    prop.set_default_expr(2, code).unwrap();
+    prop.set_default_expr(2, expr::load_var("w")).unwrap();
     prop.set_default_f32(3, CHATEDIT_HEIGHT).unwrap();
 
     let (slot, recvr) = Slot::new("gensecret_clicked");
@@ -1193,23 +1209,7 @@ pub async fn make(
         node.setup(|me| Button::new(me, app.renderer.clone(), app.redraw_trigger.clone())).await;
     editlayer_node.link(node);
 
-    let node = create_text("gen_secret");
-    let prop = node.get_property("rect").unwrap();
-    prop.set_default_f32(0, 0.).unwrap();
-    prop.set_default_f32(1, BTN_TEXT_Y).unwrap();
-    prop.set_default_f32(2, MENU_BTN_W_L + 45.).unwrap();
-    prop.set_default_f32(3, CHATEDIT_HEIGHT).unwrap();
-    node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
-    node.get_property("font_size").unwrap().set_default_f32(0, BTN_FONTSIZE).unwrap();
-    node.set_property_str(atom, Role::App, "text", "menu-generate-key").unwrap();
-    let prop = node.get_property("text_align").unwrap();
-    prop.set_enum(atom, Role::App, 0, "center").unwrap();
-
-    let prop = node.get_property("text_color").unwrap();
-    prop.set_default_f32_multi(&[COLOR_CYAN[0], COLOR_CYAN[1], COLOR_CYAN[2], COLOR_CYAN[3]])
-        .unwrap();
-
-    let node = node
+    let node = label_node
         .setup(|me| {
             Text::new(
                 me,

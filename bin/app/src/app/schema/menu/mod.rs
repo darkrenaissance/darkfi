@@ -66,8 +66,8 @@ mod android_ui_consts {
     pub const VERBLOCK_X: f32 = 140.;
     pub const VERBLOCK_Y: f32 = 130.;
     // Button constants
-    pub const MENU_BTN_W_L: f32 = 250.;
     pub const MENU_BTN_H: f32 = 180.;
+    pub const BTN_PAD_X: f32 = 30.;
     pub const EDIT_BTN_OUTLINE_T: f32 = 2.;
     pub const BTN_TEXT_FONTSIZE: f32 = 50.;
     pub const BTN_TEXT_Y: f32 = 30.;
@@ -113,8 +113,8 @@ pub mod ui_consts {
     pub const OUTLINE_MINT: [f32; 4] = [0.467, 1.0, 0.745, 1.0];
     pub const VERBLOCK_Y: f32 = 75.;
     // Button constants
-    pub const MENU_BTN_W_L: f32 = 110.;
     pub const MENU_BTN_H: f32 = 100.;
+    pub const BTN_PAD_X: f32 = 14.;
     pub const EDIT_BTN_OUTLINE_T: f32 = 1.;
     pub const BTN_TEXT_FONTSIZE: f32 = 20.;
     pub const BTN_TEXT_Y: f32 = 14.;
