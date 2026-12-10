@@ -526,7 +526,9 @@ pub fn create_text(name: &str) -> SceneNode {
     node.add_property(prop).unwrap();
 
     let mut prop =
-        Property::new("height", PropertyType::Float32, PropertySubType::Pixel, PERM_RUNTIME);
+        Property::new("content_size", PropertyType::Float32, PropertySubType::Pixel, PERM_RUNTIME);
+    prop.set_ui_text("Content Size", "Measured width and height of the drawn text");
+    prop.set_array_len(2);
     node.add_property(prop).unwrap();
 
     let mut prop =
@@ -601,7 +603,9 @@ pub fn create_text_scramble(name: &str) -> SceneNode {
     node.add_property(prop).unwrap();
 
     let mut prop =
-        Property::new("height", PropertyType::Float32, PropertySubType::Pixel, PERM_RUNTIME);
+        Property::new("content_size", PropertyType::Float32, PropertySubType::Pixel, PERM_RUNTIME);
+    prop.set_ui_text("Content Size", "Measured width and height of the drawn text");
+    prop.set_array_len(2);
     node.add_property(prop).unwrap();
 
     let mut prop =

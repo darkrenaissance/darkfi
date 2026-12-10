@@ -187,7 +187,7 @@ pub async fn make(
 
     // Recipient address value
     let node = create_text("send_recipient_value3");
-    let addr_h_prop = node.get_property("height").unwrap();
+    let addr_h_prop = node.get_property("content_size").unwrap();
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, PADDING_X).unwrap();
     prop.set_default_f32(1, y + PADDING_Y).unwrap();
@@ -221,7 +221,7 @@ pub async fn make(
     prop.set_default_expr(2, expr::load_var("w")).unwrap();
     let code = cc.compile("PADDING_Y * 2 + addr_height + 1").unwrap();
     prop.set_default_expr(3, code).unwrap();
-    prop.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    prop.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
     addr_bg_node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
     // Class wiring: the box follows the shared address-box token.
     let theme = app.sg_root.lookup_node("/theme").unwrap();
@@ -246,7 +246,7 @@ pub async fn make(
     let prop = node.get_property("rect").unwrap();
     let code = cc.compile(&y2).unwrap();
     prop.set_default_expr(1, code).unwrap();
-    prop.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    prop.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
 
     // Available balance text
     let available_balance_node = create_text("send_available_balance");
@@ -301,7 +301,7 @@ pub async fn make(
     prop.set_default_expr(1, code).unwrap();
     prop.set_default_expr(2, expr::load_var("w")).unwrap();
     prop.set_default_f32(3, AMOUNT_FONTSIZE).unwrap();
-    prop.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    prop.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
     amount_wrapper.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
     let amount_wrapper = amount_wrapper
         .setup(|me| Layer::new(me, app.renderer.clone(), app.redraw_trigger.clone()))
@@ -317,7 +317,7 @@ pub async fn make(
     let code = cc.compile("w - PADDING_X * 2").unwrap();
     prop.set_default_expr(2, code).unwrap();
     prop.set_default_f32(3, HINT_FONTSIZE).unwrap();
-    prop.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    prop.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
     error_node.get_property("font_size").unwrap().set_default_f32(0, HINT_FONTSIZE).unwrap();
     error_node.set_property_str(atom, Role::App, "text", "").unwrap();
     error_node.set_property_enum(atom, Role::App, "overflow_wrap", "anywhere").unwrap();

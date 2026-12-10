@@ -2032,7 +2032,7 @@ async fn make_info_overlay(
 
     // Overlay title
     let node = create_text("info_title");
-    let title_h_prop = node.get_property("height").unwrap();
+    let title_h_prop = node.get_property("content_size").unwrap();
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, INFO_PAD_X).unwrap();
     prop.set_default_f32(1, INFO_PAD_Y).unwrap();
@@ -2062,12 +2062,12 @@ async fn make_info_overlay(
 
     // Overlay description
     let node = create_text("info_desc");
-    let desc_h_prop = node.get_property("height").unwrap();
+    let desc_h_prop = node.get_property("content_size").unwrap();
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, INFO_PAD_X).unwrap();
     let code = cc.compile("INFO_PAD_Y + title_height + INFO_TITLE_DESC_GAP").unwrap();
     prop.set_default_expr(1, code).unwrap();
-    prop.add_depend(Role::App, &title_h_prop, 0, "title_height");
+    prop.add_depend(Role::App, &title_h_prop, 1, "title_height");
     let code = cc.compile("w - INFO_PAD_X * 2").unwrap();
     prop.set_default_expr(2, code).unwrap();
     prop.set_default_f32(3, 100.).unwrap();
@@ -2094,8 +2094,8 @@ async fn make_info_overlay(
 
     // The overlay height depends on both measured text heights
     let overlay_rect = info_overlay_node.get_property("rect").unwrap();
-    overlay_rect.add_depend(Role::App, &title_h_prop, 0, "title_height");
-    overlay_rect.add_depend(Role::App, &desc_h_prop, 0, "desc_height");
+    overlay_rect.add_depend(Role::App, &title_h_prop, 1, "title_height");
+    overlay_rect.add_depend(Role::App, &desc_h_prop, 1, "desc_height");
 
     // Fade watcher
     let overlay_is_open = info_overlay_node.get_property("is_open").unwrap();

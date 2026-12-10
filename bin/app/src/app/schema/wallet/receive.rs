@@ -93,7 +93,7 @@ pub async fn make(
 
     // Address display
     let node = create_text("receive_address");
-    let addr_h_prop = node.get_property("height").unwrap();
+    let addr_h_prop = node.get_property("content_size").unwrap();
     let receive_address_text = PropertyStr::wrap(&node, Role::App, "text", 0).unwrap();
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, PADDING_X).unwrap();
@@ -129,7 +129,7 @@ pub async fn make(
     prop.set_default_expr(2, expr::load_var("w")).unwrap();
     let code = cc.compile("PADDING_Y * 2 + addr_height + 1").unwrap();
     prop.set_default_expr(3, code).unwrap();
-    prop.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    prop.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
     addr_bg_node.set_property_u32(atom, Role::App, "z_index", 1).unwrap();
     // Class wiring: the box follows the shared address-box token.
     let theme = app.sg_root.lookup_node("/theme").unwrap();
@@ -148,7 +148,7 @@ pub async fn make(
     prop.set_default_expr(1, code).unwrap();
     prop.set_default_f32(2, 500.).unwrap();
     prop.set_default_f32(3, 500.).unwrap();
-    prop.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    prop.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
     node.set_property_u32(atom, Role::App, "z_index", 2).unwrap();
     let shape = shape::create_copy(COLOR_CYAN).scaled(COPY_SCALE);
     let prop = node.get_property("shape").unwrap();
@@ -166,7 +166,7 @@ pub async fn make(
     prop.set_default_expr(2, code).unwrap();
     let code = cc.compile("PADDING_Y * 2 + addr_height").unwrap();
     prop.set_default_expr(3, code).unwrap();
-    prop.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    prop.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
 
     let (slot, recvr) = Slot::new("receive_copy_clicked");
@@ -211,7 +211,7 @@ pub async fn make(
     let tooltip_rect = tooltip.get_property("rect").unwrap();
     tooltip_rect.set_expr(atom, Role::App, 0, tooltip_x_expr).unwrap();
     tooltip_rect.set_expr(atom, Role::App, 1, tooltip_y_expr).unwrap();
-    tooltip_rect.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    tooltip_rect.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
 
     let sep = create_separator_expr(
         app,
@@ -224,7 +224,7 @@ pub async fn make(
     )
     .await;
     let prop = sep.get_property("rect").unwrap();
-    prop.add_depend(Role::App, &addr_h_prop, 0, "addr_height");
+    prop.add_depend(Role::App, &addr_h_prop, 1, "addr_height");
 
     receive_layer
 }

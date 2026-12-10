@@ -24,11 +24,13 @@ use std::{ops::Range, sync::Arc};
 use tracing::instrument;
 
 use crate::{
-    gfx::{gfxtag, DrawCall, DrawInstruction, EpochCache, Rectangle, RenderApi, Renderer},
+    gfx::{
+        gfxtag, Dimension, DrawCall, DrawInstruction, EpochCache, Rectangle, RenderApi, Renderer,
+    },
     mesh::MeshBuilder,
     prop::{
-        PropertyAtomicGuard, PropertyBool, PropertyColor, PropertyEnum, PropertyFloat32,
-        PropertyRect, PropertyStr, PropertyUint32, Role,
+        PropertyAtomicGuard, PropertyBool, PropertyColor, PropertyDimension, PropertyEnum,
+        PropertyFloat32, PropertyRect, PropertyStr, PropertyUint32, Role,
     },
     scene::{Pimpl, SceneNodeWeak},
     text,
@@ -110,7 +112,7 @@ pub struct TextScramble {
     dc_key: u64,
 
     rect: PropertyRect,
-    height: PropertyFloat32,
+    content_size: PropertyDimension,
     z_index: PropertyUint32,
     priority: PropertyUint32,
     text: PropertyStr,
@@ -144,7 +146,8 @@ impl TextScramble {
     ) -> Pimpl {
         let node_ref = &node.upgrade().unwrap();
         let rect = PropertyRect::wrap(node_ref, Role::Internal, "rect").unwrap();
-        let height = PropertyFloat32::wrap(node_ref, Role::Internal, "height", 0).unwrap();
+        let content_size =
+            PropertyDimension::wrap(node_ref, Role::Internal, "content_size").unwrap();
         let z_index = PropertyUint32::wrap(node_ref, Role::Internal, "z_index", 0).unwrap();
         let priority = PropertyUint32::wrap(node_ref, Role::Internal, "priority", 0).unwrap();
         let text = PropertyStr::wrap(node_ref, Role::Internal, "text", 0).unwrap();
@@ -177,7 +180,7 @@ impl TextScramble {
             dc_key: OsRng.gen(),
 
             rect,
-            height,
+            content_size,
             z_index,
             priority,
             text,
@@ -299,8 +302,13 @@ impl TextScramble {
             (layout, instrs)
         });
 
-        // Height output for parents that depend on it.
-        self.height.set(atom, layout.height());
+        // Width/height outputs for parents that depend on them.
+        let size = Dimension { w: layout.width(), h: layout.height() };
+        let cur = self.content_size.get();
+        if cur.w != size.w || cur.h != size.h {
+            self.content_size.set(atom, size);
+            self.redraw.trigger();
+        }
 
         if self.debug.get() {
             let rect = self.rect.get().with_zero_pos();
