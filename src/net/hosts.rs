@@ -540,8 +540,14 @@ impl HostContainer {
                 Err(_) => continue,
             };
 
+            lists[color as usize].push((url, last_seen));
+        }
+
+        // Deduplicate by URL, keeping the newest `last_seen` per address
+        for color in [HostColor::Dark, HostColor::Grey, HostColor::White, HostColor::Gold] {
             let list = &mut lists[color as usize];
-            list.push((url, last_seen));
+            list.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+            list.dedup_by(|a, b| a.0 == b.0);
             list.sort_by_key(|e| std::cmp::Reverse(e.1));
 
             if let Some(max) = color.max_len() {
@@ -2025,5 +2031,34 @@ mod tests {
         let registry = hosts.registry.lock();
         assert_eq!(registry.len(), 1);
         assert!(matches!(registry.get(&url), Some(HostState::Free(age)) if *age > 0));
+    }
+
+    #[test]
+    fn test_load_all_deduplicates() {
+        let dir = std::env::temp_dir().join(format!("darkfi_hosts_dedup_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("hostlist.tsv");
+
+        let contents = concat!(
+            "gold\ttcp+tls://one.example.com:9600/\t100\n",
+            "gold\ttcp+tls://two.example.com:9600/\t50\n",
+            "gold\ttcp+tls://one.example.com:9600/\t200\n",
+            "gold\ttcp+tls://two.example.com:9600/\t60\n",
+        );
+        std::fs::write(&path, contents).unwrap();
+
+        let container = HostContainer::new();
+        let p = path.to_str().unwrap();
+        container.load_all(p).unwrap();
+
+        let gold = container.fetch_all(HostColor::Gold);
+        assert_eq!(gold.len(), 2);
+        assert_eq!((gold[0].1, gold[1].1), (200, 60));
+
+        // Loading the same hostlist again
+        container.load_all(p).unwrap();
+        assert_eq!(container.fetch_all(HostColor::Gold).len(), 2);
+
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
