@@ -473,6 +473,27 @@ async fn build_outbound(
     }
 }
 
+/// Mirror a setting enum onto a label.
+/// TODO: a simpler way to mirror string/enum property values.
+fn watch_setting_label(
+    app: &App,
+    setting_node: &SceneNodePtr,
+    prop_name: &'static str,
+    label: PropertyStr,
+) {
+    let prop = setting_node.get_property(prop_name).unwrap();
+    let value = PropertyEnum::wrap(setting_node, Role::App, prop_name, 0).unwrap();
+    let sub = prop.subscribe_modify();
+    let redraw = app.redraw_trigger.clone();
+    let task = app.ex.spawn(async move {
+        while sub.receive().await.is_ok() {
+            let atom = &mut redraw.make_guard(gfxtag!("setting label sync"));
+            label.set(atom, value.get());
+        }
+    });
+    app.tasks.lock().push(task);
+}
+
 pub async fn make(
     app: &App,
     window: SceneNodePtr,
@@ -740,6 +761,7 @@ pub async fn make(
         })
         .await;
     let theme_label = PropertyStr::wrap(&node, Role::App, "text", 0).unwrap();
+    watch_setting_label(app, &setting_node, "theme", theme_label);
     main_menu_layer.link(node);
 
     // Switch theme button (green bg). Cycles /setting/theme through
@@ -792,7 +814,6 @@ pub async fn make(
     let ex = app.ex.clone();
     let (slot, recvr) = Slot::new("prev_theme_clicked");
     node.register("click", slot).unwrap();
-    let theme_label2 = theme_label.clone();
     let listen_click = ex.spawn(async move {
         while recvr.recv().await.is_ok() {
             i!("clicked prev theme");
@@ -806,7 +827,6 @@ pub async fn make(
             };
             let atom = &mut redraw.make_guard(gfxtag!("prev theme"));
             theme_prop.set(atom, prev);
-            theme_label2.set(atom, prev);
         }
     });
     app.tasks.lock().push(listen_click);
@@ -844,7 +864,6 @@ pub async fn make(
             };
             let atom = &mut redraw.make_guard(gfxtag!("next theme"));
             theme_prop.set(atom, next);
-            theme_label.set(atom, next);
         }
     });
     app.tasks.lock().push(listen_click);
@@ -985,6 +1004,7 @@ pub async fn make(
         })
         .await;
     let lang_label = PropertyStr::wrap(&node, Role::App, "text", 0).unwrap();
+    watch_setting_label(app, &setting_node, "locale", lang_label);
     main_menu_layer.link(node);
 
     let node = create_button("prev_lang_btn");
@@ -1003,7 +1023,6 @@ pub async fn make(
     let ex = app.ex.clone();
     let (slot, recvr) = Slot::new("prev_lang_clicked");
     node.register("click", slot).unwrap();
-    let lang_label2 = lang_label.clone();
     let listen_click = ex.spawn(async move {
         while recvr.recv().await.is_ok() {
             i!("clicked prev lang");
@@ -1016,7 +1035,6 @@ pub async fn make(
             };
             let atom = &mut redraw.make_guard(gfxtag!("prev lang"));
             lang_prop.set(atom, prev);
-            lang_label2.set(atom, prev);
         }
     });
     app.tasks.lock().push(listen_click);
@@ -1053,7 +1071,6 @@ pub async fn make(
             };
             let atom = &mut redraw.make_guard(gfxtag!("next lang"));
             lang_prop.set(atom, next);
-            lang_label.set(atom, next);
         }
     });
     app.tasks.lock().push(listen_click);
