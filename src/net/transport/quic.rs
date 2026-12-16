@@ -31,7 +31,6 @@ use futures::{
     future::{select, Either},
     pin_mut,
 };
-use futures_rustls::rustls::{self, version::TLS13};
 use quinn_smol::{
     crypto::rustls::{QuicClientConfig, QuicServerConfig},
     ClientConfig, Endpoint, RecvStream, SendStream, ServerConfig, TransportConfig, VarInt,
@@ -46,7 +45,8 @@ use url::Url;
 
 use super::{
     tls::{
-        generate_certificate, ClientCertificateVerifier, ServerCertificateVerifier, TLS_DNS_NAME,
+        generate_certificate, tls13_client_builder, tls13_server_builder,
+        ClientCertificateVerifier, ServerCertificateVerifier, TLS_DNS_NAME,
     },
     PtListener, PtNegotiation, PtStream,
 };
@@ -172,7 +172,7 @@ fn create_client_config() -> io::Result<ClientConfig> {
 
     let server_cert_verifier = Arc::new(ServerCertificateVerifier {});
 
-    let tls_config = rustls::ClientConfig::builder_with_protocol_versions(&[&TLS13])
+    let tls_config = tls13_client_builder()?
         .dangerous()
         .with_custom_certificate_verifier(server_cert_verifier)
         .with_client_auth_cert(vec![certificate], secret_key)
@@ -199,7 +199,7 @@ fn create_server_config() -> io::Result<ServerConfig> {
 
     let client_cert_verifier = Arc::new(ClientCertificateVerifier {});
 
-    let tls_config = rustls::ServerConfig::builder_with_protocol_versions(&[&TLS13])
+    let tls_config = tls13_server_builder()?
         .with_client_cert_verifier(client_cert_verifier)
         .with_single_cert(vec![certificate], secret_key)
         .map_err(|e| io::Error::other(format!("Failed to create QUIC server TLS config: {e}")))?;

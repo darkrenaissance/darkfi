@@ -32,7 +32,7 @@ kvdb-overlay = {git = "https://git.dark.fi/darkrenaissance/kvdb-overlay", versio
 
 # TLS
 async-trait = "0.1.89"
-futures = "0.3.32"
+futures = "0.3.34"
 futures-rustls = {version = "0.26.0", default-features = false, features = ["logging", "tls12", "ring"]}
 rustls-pemfile = "2.2.0"
 

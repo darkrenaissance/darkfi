@@ -26,7 +26,6 @@ use std::{
 };
 
 use futures::{stream::FuturesUnordered, TryFutureExt};
-use futures_rustls::rustls::crypto::{ring, CryptoProvider};
 use parking_lot::Mutex;
 use smol::{fs, lock::RwLock as AsyncRwLock, stream::StreamExt};
 use tracing::{debug, error, info};
@@ -44,6 +43,7 @@ use super::{
         SeedSyncSession, SeedSyncSessionPtr, Session,
     },
     settings::Settings,
+    transport::tls_provider,
 };
 use crate::{
     system::{ExecutorPtr, Publisher, PublisherPtr, StoppableTask, StoppableTaskPtr, Subscription},
@@ -200,7 +200,7 @@ impl P2p {
         }
 
         // Register a CryptoProvider for rustls
-        let _ = CryptoProvider::install_default(ring::default_provider());
+        tls_provider();
 
         // Wrap the Settings into an Arc<RwLock>
         let settings = Arc::new(AsyncRwLock::new(settings));

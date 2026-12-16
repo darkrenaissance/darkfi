@@ -26,7 +26,7 @@ use url::Url;
 use darkfi::net::{
     channel::Channel,
     session::{Session, SessionBitFlag, SESSION_OUTBOUND},
-    transport::{Dialer, Listener},
+    transport::{tls_provider, Dialer, Listener},
     P2pPtr,
 };
 
@@ -105,9 +105,7 @@ fn transport_mixed_channel_addresses() {
 
 #[test]
 fn tcp_tls_transport() {
-    // Register a CryptoProvider for rustls
-    use futures_rustls::rustls::crypto::{ring, CryptoProvider};
-    let _ = CryptoProvider::install_default(ring::default_provider());
+    tls_provider();
 
     let executor = LocalExecutor::new();
 

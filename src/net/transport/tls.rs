@@ -26,10 +26,12 @@ use futures_rustls::{
     rustls::{
         self,
         client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+        crypto::{ring, CryptoProvider},
         pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime},
         server::danger::{ClientCertVerified, ClientCertVerifier},
         version::TLS13,
-        ClientConfig, DigitallySignedStruct, DistinguishedName, ServerConfig, SignatureScheme,
+        ClientConfig, ConfigBuilder, DigitallySignedStruct, DistinguishedName, ServerConfig,
+        SignatureScheme, WantsVerifier,
     },
     TlsAcceptor, TlsConnector, TlsStream,
 };
@@ -44,6 +46,29 @@ use crate::util::logger::verbose;
 
 /// The DNS name used for certificate validation across all transports
 pub(crate) const TLS_DNS_NAME: &str = "dark.fi";
+
+/// Use the process provider, installing ring if no caller has selected one yet.
+pub fn tls_provider() -> Arc<CryptoProvider> {
+    if CryptoProvider::get_default().is_none() {
+        #[expect(deprecated, reason = "Preserve ring until a reviewed provider migration")]
+        let _ = ring::default_provider().install_default();
+    }
+
+    // Installation can only fail if another thread already installed a provider.
+    CryptoProvider::get_default().expect("rustls provider installed").clone()
+}
+
+pub(super) fn tls13_server_builder() -> io::Result<ConfigBuilder<ServerConfig, WantsVerifier>> {
+    ServerConfig::builder_with_provider(tls_provider())
+        .with_protocol_versions(&[&TLS13])
+        .map_err(io::Error::other)
+}
+
+pub(super) fn tls13_client_builder() -> io::Result<ConfigBuilder<ClientConfig, WantsVerifier>> {
+    ClientConfig::builder_with_provider(tls_provider())
+        .with_protocol_versions(&[&TLS13])
+        .map_err(io::Error::other)
+}
 
 /// Validate certificate DNSName.
 fn validate_dnsname(cert: &X509Certificate) -> std::result::Result<(), rustls::Error> {
@@ -267,27 +292,20 @@ impl TlsUpgrade {
         let (certificate, secret_key_der) = generate_certificate()?;
 
         // Server-side config
-        let client_cert_verifier = Arc::new(ClientCertificateVerifier {});
-        let server_config = if enable_tls_client_cert {
-            Arc::new(
-                ServerConfig::builder_with_protocol_versions(&[&TLS13])
-                    .with_client_cert_verifier(client_cert_verifier)
-                    .with_single_cert(vec![certificate.clone()], secret_key_der.clone_key())
-                    .unwrap(),
-            )
+        let server = tls13_server_builder()?;
+        let server = if enable_tls_client_cert {
+            server.with_client_cert_verifier(Arc::new(ClientCertificateVerifier {}))
         } else {
-            Arc::new(
-                ServerConfig::builder_with_protocol_versions(&[&TLS13])
-                    .with_no_client_auth()
-                    .with_single_cert(vec![certificate.clone()], secret_key_der.clone_key())
-                    .unwrap(),
-            )
+            server.with_no_client_auth()
         };
+        let server_config = Arc::new(
+            server.with_single_cert(vec![certificate.clone()], secret_key_der.clone_key()).unwrap(),
+        );
 
         // Client-side config
         let server_cert_verifier = Arc::new(ServerCertificateVerifier {});
         let client_config = Arc::new(
-            ClientConfig::builder_with_protocol_versions(&[&TLS13])
+            tls13_client_builder()?
                 .dangerous()
                 .with_custom_certificate_verifier(server_cert_verifier)
                 .with_client_auth_cert(vec![certificate.clone()], secret_key_der)
@@ -335,5 +353,43 @@ impl TlsUpgrade {
         listener: smol::net::TcpListener,
     ) -> io::Result<(TlsAcceptor, smol::net::TcpListener)> {
         Ok((TlsAcceptor::from(self.server_config), listener))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tls_configs_reuse_process_provider() {
+        let provider = tls_provider();
+        for client_auth in [false, true] {
+            let tls = smol::block_on(TlsUpgrade::new(client_auth)).unwrap();
+            assert!(Arc::ptr_eq(&provider, tls.server_config.crypto_provider()));
+            assert!(Arc::ptr_eq(&provider, tls.client_config.crypto_provider()));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn peer_tls_preserves_client_auth_policy() {
+        smol::block_on(async {
+            for client_auth in [false, true] {
+                let tls = TlsUpgrade::new(client_auth).await.unwrap();
+                let (server, client) = smol::net::unix::UnixStream::pair().unwrap();
+                let acceptor = TlsAcceptor::from(tls.server_config);
+                let connector = TlsConnector::from(tls.client_config);
+                let name = ServerName::try_from(TLS_DNS_NAME).unwrap();
+                let (server, _client) = futures::future::try_join(
+                    acceptor.accept(server),
+                    connector.connect(name, client),
+                )
+                .await
+                .unwrap();
+                let (_, session) = server.get_ref();
+                assert_eq!(session.protocol_version(), Some(rustls::ProtocolVersion::TLSv1_3));
+                assert_eq!(session.peer_certificates().is_some(), client_auth);
+            }
+        });
     }
 }

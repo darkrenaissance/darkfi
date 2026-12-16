@@ -29,6 +29,7 @@ use std::io::ErrorKind;
 
 /// TLS upgrade mechanism
 pub(crate) mod tls;
+pub use tls::tls_provider;
 
 /// SOCKS5 proxy client
 #[cfg(feature = "p2p-socks5")]

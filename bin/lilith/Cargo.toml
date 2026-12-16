@@ -13,7 +13,7 @@ darkfi = {path = "../../", features = ["toml", "async-daemonize", "rpc"]}
 
 # Misc
 async-trait = "0.1.89"
-futures = "0.3.32"
+futures = "0.3.34"
 tracing = "0.1.44"
 semver = "1.0.28"
 tinyjson = "2.5.1"

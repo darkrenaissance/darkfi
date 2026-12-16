@@ -20,6 +20,7 @@ use std::{
     fmt::{self, Debug, Formatter},
     fs::remove_dir_all,
     io::{self, ErrorKind},
+    num::NonZeroU16,
     pin::Pin,
     sync::Arc,
     time::Duration,
@@ -43,7 +44,7 @@ use smol::{
 use tor_cell::relaycell::msg::Connected;
 use tor_error::ErrorReport;
 use tor_hsservice::{HsNickname, RendRequest, RunningOnionService};
-use tor_proto::client::stream::IncomingStreamRequest;
+use tor_proto::stream::IncomingStreamRequest;
 use tor_rtcompat::PreferredRuntime;
 use tracing::debug;
 use url::Url;
@@ -52,12 +53,12 @@ use super::{PtListener, PtNegotiation, PtStream};
 use crate::util::{encoding::base32, logger::verbose, path::expand_path};
 
 /// A static for `TorClient` reusability
-static TOR_CLIENT: OnceCell<TorClient<PreferredRuntime>> = OnceCell::new();
+static TOR_CLIENT: OnceCell<Arc<TorClient<PreferredRuntime>>> = OnceCell::new();
 
 /// Tor Dialer implementation
 #[derive(Clone)]
 pub struct TorDialer {
-    client: TorClient<PreferredRuntime>,
+    client: Arc<TorClient<PreferredRuntime>>,
 }
 
 impl Debug for TorDialer {
@@ -125,38 +126,21 @@ impl TorDialer {
         // and return whatever finishes first. Otherwise, wait on the connect future.
         let connect = self.client.connect_with_prefs((host, port), &stream_prefs);
 
-        match conn_timeout {
+        let result = match conn_timeout {
             Some(t) => {
                 let timeout = Timer::after(t);
                 pin_mut!(timeout);
                 pin_mut!(connect);
 
                 match select(connect, timeout).await {
-                    Either::Left((Ok(stream), _)) => Ok(stream),
-
-                    Either::Left((Err(e), _)) => {
-                        verbose!(target: "net::tor::do_dial", "{}", e.report());
-                        Err(io::Error::other("Internal Tor error, see logged warning"))
-                    }
-
-                    Either::Right((_, _)) => Err(io::ErrorKind::TimedOut.into()),
+                    Either::Left((result, _)) => result,
+                    Either::Right((_, _)) => return Err(ErrorKind::TimedOut.into()),
                 }
             }
 
-            None => {
-                match connect.await {
-                    Ok(stream) => Ok(stream),
-                    Err(e) => {
-                        // Extract error reports (i.e. very detailed debugging)
-                        // from arti-client in order to help debug Tor connections.
-                        // https://docs.rs/arti-client/latest/arti_client/#reporting-arti-errors
-                        // https://gitlab.torproject.org/tpo/core/arti/-/issues/1086
-                        verbose!(target: "net::tor::do_dial", "{}", e.report());
-                        Err(io::Error::other("Internal Tor error, see logged warning"))
-                    }
-                }
-            }
-        }
+            None => connect.await,
+        };
+        result.map_err(|_| io::Error::other("Tor connection failed"))
     }
 }
 
@@ -252,7 +236,10 @@ impl TorListener {
         );
 
         let endpoint = Url::parse(&format!("tor://{onion_id}:{port}")).unwrap();
-        self.endpoint.set(endpoint).await.expect("fatal endpoint already set for TorListener");
+        self.endpoint
+            .set(endpoint)
+            .await
+            .map_err(|_| io::Error::new(ErrorKind::AlreadyExists, "Tor endpoint already set"))?;
 
         Ok(TorListenerIntern {
             port,
@@ -269,8 +256,6 @@ pub struct TorListenerIntern {
     //rendreq_stream: Mutex<BoxStream<'a, RendRequest>>,
     rendreq_stream: AsyncMutex<Pin<Box<dyn Stream<Item = RendRequest> + Send>>>,
 }
-
-unsafe impl Sync for TorListenerIntern {}
 
 #[async_trait]
 impl PtListener for TorListenerIntern {
@@ -300,19 +285,14 @@ impl PtListener for TorListenerIntern {
                 return Err(io::Error::new(ErrorKind::ConnectionAborted, "Connection Aborted"));
             };
 
-            // Validate port correctness
-            match streamrequest.request() {
-                IncomingStreamRequest::Begin(begin) => {
-                    if begin.port() != port {
-                        return Err(io::Error::new(
-                            ErrorKind::ConnectionAborted,
-                            "Connection Aborted",
-                        ));
-                    }
-                }
-                &_ => {
-                    return Err(io::Error::new(ErrorKind::ConnectionAborted, "Connection Aborted"))
-                }
+            let requested = match streamrequest.request() {
+                IncomingStreamRequest::Begin(begin) => Some(begin.port()),
+                _ => None,
+            };
+
+            // Validate BEGIN port
+            if requested.map(NonZeroU16::get) != Some(port) {
+                return Err(ErrorKind::ConnectionAborted.into())
             }
 
             let stream = match streamrequest.accept(Connected::new_empty()).await {

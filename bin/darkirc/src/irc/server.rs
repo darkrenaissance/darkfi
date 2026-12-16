@@ -26,6 +26,7 @@ use std::{
 
 use darkfi::{
     event_graph::Event,
+    net::transport::tls_provider,
     system::{StoppableTask, StoppableTaskPtr, Subscription},
     util::path::expand_path,
     Error, Result,
@@ -168,7 +169,9 @@ where
 {
     let secret = parse_tls_secret(secret_reader)?;
     let cert = parse_tls_cert(cert_reader)?;
-    let config = rustls::ServerConfig::builder()
+    let config = rustls::ServerConfig::builder_with_provider(tls_provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|_| Error::ParseFailed("TLS provider does not support default protocols"))?
         .with_no_client_auth()
         .with_single_cert(vec![cert], secret)
         .map_err(|_| Error::ParseFailed("TLS certificate and key are invalid"))?;
