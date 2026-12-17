@@ -38,8 +38,9 @@ default: build-release
 # Platform release builds
 
 macos: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
-	$(CARGO) zigbuild --no-default-features --release --target universal2-apple-darwin $(RELEASE_FEATURES)
-	-mv target/universal2-apple-darwin/release/darkfi-app darkfi-app.macos
+	$(CARGO) build --no-default-features --release --target aarch64-apple-darwin $(RELEASE_FEATURES)
+	$(CARGO) build --no-default-features --release --target x86_64-apple-darwin $(RELEASE_FEATURES)
+	lipo -create target/aarch64-apple-darwin/release/darkfi-app target/x86_64-apple-darwin/release/darkfi-app -output darkfi-app.macos
 linux: build-release
 	-mv darkfi-app darkfi-app.linux
 win64-msvc: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
@@ -111,6 +112,10 @@ apk:
 
 compile-apk: $(SRC) $(PROOFS_BIN) fonts assets/forest_720x1280.mp4
 	cargo quad-apk build --no-default-features --release $(DEV_FEATURES)
+	-mv $(RELEASE_APK) .
+
+compile-release-apk: $(SRC) $(PROOFS_BIN) fonts assets/forest_720x1280.mp4
+	cargo quad-apk build --no-default-features --release $(RELEASE_FEATURES)
 	-mv $(RELEASE_APK) .
 
 install-apk:
