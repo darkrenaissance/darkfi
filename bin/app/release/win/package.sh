@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-VERSION="0.4"
-DIST_DIR="darkfi-${VERSION}"
+VERSION="${VERSION:-0.4}"
+DIST_DIR="darkfi_${VERSION}"
 INSTALLER="darkfi-win64-${VERSION}-installer.exe"
 
 # Authenticode signing via Azure Artifact Signing (using jsign).
@@ -52,7 +52,7 @@ rm -rf "${DIST_DIR}"
 mkdir -p "${DIST_DIR}"
 
 # Copy binary
-cp "../../darkfi-app.exe" "${DIST_DIR}/"
+cp "../../darkfi-app.exe" "${DIST_DIR}/darkfi-app.exe"
 
 if [ "${STATE}" = "SIGNED" ]; then
     # Sign the exe before packaging so the zip and installer ship signed

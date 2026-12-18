@@ -35,22 +35,52 @@ DEV_FEATURES = --features=schema-app,enable-filelog,enable-netdebug,enable-plugi
 default: build-release
 	./darkfi-app
 
+VERSION = 0.4
+BUILD_DIR = ../../build
+
 # Platform release builds
 
 macos: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
 	$(CARGO) build --no-default-features --release --target aarch64-apple-darwin $(RELEASE_FEATURES)
 	$(CARGO) build --no-default-features --release --target x86_64-apple-darwin $(RELEASE_FEATURES)
 	lipo -create target/aarch64-apple-darwin/release/darkfi-app target/x86_64-apple-darwin/release/darkfi-app -output darkfi-app.macos
+
 linux: build-release
 	-mv darkfi-app darkfi-app.linux
+
 win64-msvc: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
 	PATH="$(shell pwd)/release/win:$$PATH" $(CARGO) xwin build --no-default-features --release --target x86_64-pc-windows-msvc $(RELEASE_FEATURES)
 	-mv target/x86_64-pc-windows-msvc/release/darkfi-app.exe .
+
+linux-release: linux
+	cd release/linux && VERSION="$(VERSION)" ./make-appimage.sh
+	mkdir -p $(BUILD_DIR)
+	mv release/linux/darkfi_$(VERSION).zip $(BUILD_DIR)/darkfi-app_$(VERSION)_linux.zip
+	mv release/linux/DarkFi-x86_64.AppImage $(BUILD_DIR)/darkfi-app_$(VERSION)_linux.AppImage
+
+mac-release: macos
+	cd release/macos && VERSION="$(VERSION)" ./make-app.sh
+	mkdir -p $(BUILD_DIR)
+	mv release/macos/darkfi_$(VERSION).zip $(BUILD_DIR)/darkfi-app_$(VERSION)_macosx.zip
+	mv release/macos/darkfi.dmg $(BUILD_DIR)/darkfi-app_$(VERSION)_macosx.dmg
+
+macos-release: mac-release
+
 win64-release: win64-msvc
-	cd release/win && ./package.sh
+	cd release/win && VERSION="$(VERSION)" ./package.sh
+	mkdir -p $(BUILD_DIR)
+	mv release/win/darkfi_$(VERSION).zip $(BUILD_DIR)/darkfi-app_$(VERSION)_windows.zip
+	mv release/win/darkfi-win64-$(VERSION)-installer.exe $(BUILD_DIR)/darkfi-app_$(VERSION)_windows.exe
+
+windows-release: win64-release
+
 android: $(SRC) $(PROOFS_BIN) fonts assets/forest_720x1280.mp4
 	podman run -v $(shell pwd)/../../:/root/darkfi -w /root/darkfi/bin/app/ -t apk cargo quad-apk build --no-default-features --release $(RELEASE_FEATURES)
 	-mv $(RELEASE_APK) darkfi-app.apk
+
+android-release: android
+	mkdir -p $(BUILD_DIR)
+	cp darkfi-app.apk $(BUILD_DIR)/darkfi-app_$(VERSION)_android.apk
 
 build-release: $(SRC) $(PROOFS_BIN) fonts assets/forest_1920x1080.ivf
 	$(CARGO) build --no-default-features --release $(RELEASE_FEATURES)
@@ -139,4 +169,5 @@ clean:
 	podman run -v $(shell pwd):/root/dw -w /root/dw -t apk rm -fr target/
 	rm -f darkfi-app.apk
 
-.PHONY: all android cli clean zkas
+.PHONY: all android android-release cli clean zkas \
+	linux macos win64-msvc linux-release mac-release macos-release win64-release windows-release
