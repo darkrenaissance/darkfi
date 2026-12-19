@@ -1190,7 +1190,7 @@ pub async fn make(
                         .set_property_str(atom, Role::App, "text", clipboard_text)
                         .unwrap();
                 }
-                None => warn!(target: "app::menu", "clipboard_get() returned None (empty or unsupported on this platform)"),
+                None => warn!(target: "app::menu", "clipboard::get() returned None (empty or unsupported on this platform)"),
             }
         }
     });

@@ -58,7 +58,7 @@ use crate::{
         emoji_picker::EmojiMeshesPtr, BaseEdit, BaseEditType, Button, Layer, Menu, ShapeVertex,
         Shortcut, Text, UIObject, VectorArt, VectorShape, Window,
     },
-    util::i18n::I18nBabelFish,
+    util::{clipboard, i18n::I18nBabelFish},
 };
 
 #[cfg(any(target_os = "android", feature = "emulate-android"))]
@@ -977,13 +977,13 @@ pub async fn make(
     let listen_click = app.ex.spawn(async move {
         while let Ok(_) = recvr.recv().await {
             debug!(target: "app::menu", "secret paste button clicked");
-            match miniquad::window::clipboard_get() {
+            match clipboard::get() {
                 Some(clipboard_text) => {
                     let atom = &mut redraw2.make_guard(gfxtag!("secret paste"));
                     secedit_node2.set_property_str(atom, Role::App, "text", clipboard_text)
                         .unwrap();
                 }
-                None => warn!(target: "app::menu", "clipboard_get() returned None (empty or unsupported on this platform)"),
+                None => warn!(target: "app::menu", "clipboard::get() returned None (empty or unsupported on this platform)"),
             }
         }
     });
