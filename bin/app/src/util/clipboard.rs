@@ -16,6 +16,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#[cfg(target_os = "macos")]
+use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
+#[cfg(target_os = "macos")]
+use objc2_foundation::NSString;
 #[cfg(target_os = "linux")]
 use std::sync::{Arc, Mutex};
 #[cfg(target_os = "linux")]
@@ -50,6 +54,15 @@ pub fn get() -> Option<String> {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        let pasteboard = NSPasteboard::generalPasteboard();
+        let data_type = unsafe { NSPasteboardTypeString };
+        if let Some(string) = pasteboard.stringForType(data_type) {
+            return Some(string.to_string())
+        }
+    }
+
     miniquad::window::clipboard_get()
 }
 
@@ -62,6 +75,17 @@ pub fn set(text: &str) {
             .is_ok()
         {
             //t!("set X11 clipboard!");
+            return
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let pasteboard = NSPasteboard::generalPasteboard();
+        pasteboard.clearContents();
+        let data_type = unsafe { NSPasteboardTypeString };
+        let string = NSString::from_str(text);
+        if pasteboard.setString_forType(&string, data_type) {
             return
         }
     }
