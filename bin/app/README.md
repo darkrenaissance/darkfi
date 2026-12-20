@@ -63,19 +63,16 @@ Requires [jsign] and `osslsigncode` on PATH.
 # MacOS
 
 Building for MacOS is done on a Mac. The `macos` target builds a
-universal (aarch64 + x86_64) binary using [cargo-zigbuild].
-Also install [rustup](rustup.rs), then:
+universal (aarch64 + x86_64) binary.
+Install [rustup](rustup.rs), then do:
 
 ```
 $ rustup target add aarch64-apple-darwin x86_64-apple-darwin
-$ cargo install cargo-zigbuild
-$ make macos
+$ make macos-release
 ```
 
 The resulting `darkfi-app.macos` is placed in `bin/app/`. It is ad-hoc
 signed and runs as-is.
-
-[cargo-zigbuild]: https://github.com/rust-cross/cargo-zigbuild
 
 # Android
 

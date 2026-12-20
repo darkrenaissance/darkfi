@@ -36,7 +36,7 @@ default: build-release
 	./darkfi-app
 
 VERSION = 0.4
-BUILD_DIR = ../../build
+BUILD_DIR = build
 
 # Platform release builds
 
