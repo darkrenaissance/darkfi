@@ -131,15 +131,26 @@ impl DrkPlugin {
         let net_transport =
             PropertyEnum::wrap(&setting_node, Role::Internal, "net.transport", 0).unwrap();
 
-        let endpoint = Self::endpoint(&sg_root, &net_transport);
-        i!("Using {endpoint} transport for darkfid connection");
+        // A malformed endpoint in the settings is user input, not a reason to
+        // take the whole app down. Keep the wallet usable and let the
+        // subscribe loop retry once the setting is fixed.
+        let endpoint = match Self::endpoint(&sg_root, &net_transport) {
+            Ok(endpoint) => {
+                i!("Using {endpoint} for darkfid connection");
+                Some(endpoint)
+            }
+            Err(e) => {
+                e!("Invalid darkfid endpoint in settings: {e}");
+                None
+            }
+        };
 
         let drk = match Drk::new(
             Network::Testnet,
             get_cache_path().to_string_lossy().to_string(),
             get_wallet_path().to_string_lossy().to_string(),
             "changeme".to_string(),
-            Some(endpoint.clone()),
+            endpoint,
             &ex,
             false,
         )
@@ -235,7 +246,7 @@ impl DrkPlugin {
 
     /// Endpoint for the darkfid daemon connection, derived from the
     /// `net.transport` and `wallet.*.rpc` settings
-    fn endpoint(sg_root: &SceneNodePtr, net_transport: &PropertyEnum) -> Url {
+    fn endpoint(sg_root: &SceneNodePtr, net_transport: &PropertyEnum) -> Result<Url> {
         let setting_node = sg_root.lookup_node("/setting").unwrap();
         let prop = match net_transport.get().as_str() {
             "tor" => "wallet.tor.rpc",
@@ -243,7 +254,13 @@ impl DrkPlugin {
             unhandled => panic!("Unhandled net.transport value: {unhandled}"),
         };
         let endpoint = setting_node.get_property_str(prop).unwrap();
-        Url::parse(&endpoint).unwrap()
+        match Url::parse(&endpoint) {
+            Ok(url) => Ok(url),
+            Err(err) => {
+                d!("Invalid URL in setting {prop}: {err}");
+                Err(Error::ServiceFailed)
+            }
+        }
     }
 
     pub async fn get_default_address(&self) -> Result<String> {
@@ -509,7 +526,8 @@ impl DrkPlugin {
         let start_height = height;
 
         // Create RPC client for block fetching
-        let endpoint = Self::endpoint(&self.sg_root, &self.net_transport);
+        let endpoint = Self::endpoint(&self.sg_root, &self.net_transport)
+            .map_err(|e| DarkFiError::Custom(format!("Invalid darkfid endpoint: {e}")))?;
         let rpc_client = match RpcClient::new(endpoint, self.ex.clone()).await {
             Ok(client) => client,
             Err(e) => return Err(DarkFiError::Custom(format!("Failed to create RPC client: {e}"))),
@@ -752,6 +770,9 @@ impl DrkPlugin {
 
     /// Call catch_up_to_tip() then subscribe to blocks from darkfid.
     async fn subscribe_blocks(&self, rpc_task: StoppableTaskPtr) -> DarkFiResult<()> {
+        let endpoint = Self::endpoint(&self.sg_root, &self.net_transport)
+            .map_err(|e| DarkFiError::Custom(format!("Invalid darkfid endpoint: {e}")))?;
+
         // Brand-new wallets (nothing scanned, no coins) are inited by
         // fetching the current money tree from darkfid.
         let drk = self.drk.read().await;
@@ -780,10 +801,7 @@ impl DrkPlugin {
         let publisher = Publisher::new();
         let subscription = publisher.clone().subscribe().await;
         let _publisher = publisher.clone();
-        let rpc_client = Arc::new(
-            RpcClient::new(Self::endpoint(&self.sg_root, &self.net_transport), self.ex.clone())
-                .await?,
-        );
+        let rpc_client = Arc::new(RpcClient::new(endpoint, self.ex.clone()).await?);
         let rpc_client_ = rpc_client.clone();
 
         rpc_task.clone().start(
@@ -1293,9 +1311,6 @@ impl DrkPlugin {
     /// and swap it over to the recomputed endpoint. The subscribe loop in
     /// `Self::start()` sees the dead session and reconnects immediately.
     async fn restart_rpc_connection(&self) {
-        let endpoint = Self::endpoint(&self.sg_root, &self.net_transport);
-        i!("Restarting darkfid connection at {endpoint}");
-
         // Cancel the scan/subscribe task
         let subscribe_task = self.subscribe_task.lock().take();
         if let Some(subscribe_task) = &subscribe_task {
@@ -1307,6 +1322,15 @@ impl DrkPlugin {
         if let Some(old_client) = old_client {
             old_client.read().await.stop().await;
         }
+
+        let endpoint = match Self::endpoint(&self.sg_root, &self.net_transport) {
+            Ok(endpoint) => endpoint,
+            Err(e) => {
+                e!("Invalid darkfid endpoint in settings, waiting for a valid URL: {e}");
+                return
+            }
+        };
+        i!("Restarting darkfid connection at {endpoint}");
 
         // Swap drk's rpc client over to the new endpoint
         let new_client = DarkfidRpcClient::new(endpoint, self.ex.clone()).await;
@@ -1361,8 +1385,20 @@ impl DrkPlugin {
         let subscribe_task = self.ex.spawn(async move {
             loop {
                 let Some(self2) = me2.upgrade() else { break };
-                let endpoint = Self::endpoint(&self2.sg_root, &self2.net_transport);
-                i!("Attempting to connect to darkfid daemon at {}", endpoint);
+
+                let endpoint = match Self::endpoint(&self2.sg_root, &self2.net_transport) {
+                    Ok(endpoint) => endpoint,
+                    Err(e) => {
+                        e!("Cannot connect to darkfid: {e}");
+                        if let Some(node) = self2.node.upgrade() {
+                            let _ = node.trigger("connect", serialize(&(0u8, String::new()))).await;
+                        }
+                        sleep(DARKFID_RETRY_TIME).await;
+                        continue
+                    }
+                };
+                i!("Attempting to connect to darkfid daemon at {endpoint}");
+
                 let subscribe_rpc_task = StoppableTask::new();
                 let subscribe_rpc_task_ = subscribe_rpc_task.clone();
 
@@ -1416,7 +1452,8 @@ impl DrkPlugin {
                 }
 
                 // Endpoint changed while we were connected, no need to sleep
-                if Self::endpoint(&self2.sg_root, &self2.net_transport) != endpoint {
+                let current_endpoint = Self::endpoint(&self2.sg_root, &self2.net_transport).ok();
+                if current_endpoint.as_ref() != Some(&endpoint) {
                     continue
                 }
 
