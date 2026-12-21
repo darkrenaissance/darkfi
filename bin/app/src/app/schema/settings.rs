@@ -88,9 +88,9 @@ mod android_ui_consts {
     pub const SELECT_DESCENT: f32 = 20.;
 
     pub const BACKARROW_SCALE: f32 = 30.;
-    pub const BACKARROW_X: f32 = 50.;
+    pub const BACKARROW_X: f32 = 70.;
     pub const BACKARROW_Y: f32 = 70.;
-    pub const BACKARROW_BG_W: f32 = 120.;
+    pub const BACKARROW_BG_W: f32 = 140.;
 }
 
 #[cfg(target_os = "android")]
@@ -145,7 +145,7 @@ pub mod ui_consts {
 
     pub const BACKARROW_SCALE: f32 = 15.;
     pub const BACKARROW_X: f32 = 38.;
-    pub const BACKARROW_Y: f32 = 26.;
+    pub const BACKARROW_Y: f32 = 30.;
     pub const BACKARROW_BG_W: f32 = 80.;
 }
 
@@ -240,8 +240,8 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
     let prop = node.get_property("rect").unwrap();
     prop.set_default_f32(0, BACKARROW_X).unwrap();
     prop.set_default_f32(1, BACKARROW_Y).unwrap();
-    prop.set_default_f32(2, 0.).unwrap();
-    prop.set_default_f32(3, 0.).unwrap();
+    prop.set_default_f32(2, BACKARROW_SCALE).unwrap();
+    prop.set_default_f32(3, BACKARROW_SCALE).unwrap();
     node.set_property_u32(atom, Role::App, "z_index", 3).unwrap();
 
     let shape = shape::create_back_arrow([0., 1., 1., 1.]).scaled(BACKARROW_SCALE);
