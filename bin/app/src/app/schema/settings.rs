@@ -1115,17 +1115,11 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 editbox_node.register("enter_pressed", slot).unwrap();
                 let setting2 = setting.clone();
                 let sg_root2 = setting_layer_node.clone();
-                let active_setting2 = active_setting.clone();
                 let editz_text2 = editz_text.clone();
                 let listen_enter = app.ex.spawn(async move {
                     while let Ok(_) = recvr.recv().await {
-                        update_setting(
-                            setting2.clone(),
-                            sg_root2.clone(),
-                            active_setting2.clone(),
-                            editz_text2.clone(),
-                        )
-                        .await;
+                        update_setting(setting2.clone(), sg_root2.clone(), editz_text2.clone())
+                            .await;
                         refresh_setting(setting2.clone(), sg_root2.clone());
                     }
                 });
@@ -1283,14 +1277,9 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             setting_layer_node.link(node);
         }
 
-        // Is this setting the one that is currently active
         let cloned_active_setting = active_setting.clone();
-        let is_active_setting = match active_setting.lock().unwrap().as_ref() {
-            Some(active) => Arc::ptr_eq(active, &setting),
-            None => false,
-        };
 
-        if !is_active_setting && !is_enum {
+        if !is_enum {
             if is_bool {
                 // Bool circle: FALSE
                 let node = create_vector_art("bool_icon_bg_false");
@@ -1482,163 +1471,26 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
 
                 let path = "/window/content/settings_layer/search_input";
                 let node = sg_root.lookup_node(path).unwrap();
-                //node.set_property_bool(atom, Role::App, "is_active", false).unwrap();
                 node.set_property_bool(atom, Role::App, "is_focused", false).unwrap();
 
-                let was_active = if let Some(s) = lock.as_ref() {
-                    let path = format!("/window/content/settings_layer/settings/{}", &s.name);
-                    let old_node = sg_root.lookup_node(&path).unwrap();
-
-                    let _was_active = s.name == setting_clone2.clone().name;
-
-                    // Show the selected setting value label
-                    // of the selected setting, if there's one
-                    if let Some(node) = old_node.lookup_node("/value_label") {
-                        let text = PropertyStr::wrap(&node, Role::App, "text", 0).unwrap();
-                        text.set(atom, &value_as_string(&setting_value(&s.prop)));
-                    }
-
-                    // Hide the selected setting editbox
-                    // of the selected setting, if there's one
-                    if !_was_active {
-                        if let Some(node) = old_node.lookup_node("/value_editbox") {
-                            node.set_property_bool(atom, Role::App, "is_active", false).unwrap();
-                            node.set_property_bool(atom, Role::App, "is_focused", false).unwrap();
-                            node.set_property_str(atom, Role::App, "text", "").unwrap();
-                        }
-
-                        // Re-enable the selector button of the deselected setting
-                        if let Some(node) = old_node.lookup_node("/selector_btn") {
-                            node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+                if let Some(s) = lock.take() {
+                    if s.name != setting_clone2.name {
+                        let path = format!("/window/content/settings_layer/settings/{}", &s.name);
+                        if let Some(old_node) = sg_root.lookup_node(&path) {
+                            row_stop_editing(&s, &old_node, atom);
                         }
                     }
-
-                    // Hide conftrm button
-                    // (Bool settings don't have a confirm button so we have to check for it to
-                    // not panic)
-                    let is_bool = lock.clone().unwrap().spec.widget == Widget::Toggle;
-                    if !is_bool {
-                        old_node
-                            .lookup_node("/confirm_btn_bg")
-                            .unwrap()
-                            .set_property_bool(atom, Role::App, "is_visible", false)
-                            .unwrap();
-                    }
-
-                    _was_active
-                } else {
-                    false
-                };
-
-                // Update what setting active_setting points to
+                }
                 *lock = Some(setting_clone2.clone());
-                debug!("active setting set to: {}", lock.clone().unwrap().name);
+                debug!("active setting set to: {}", setting_clone2.name);
 
                 if is_bool {
-                    // Hide the setting value label (set its text empty)
-                    let editbox = setting_root2.lookup_node("/value_label").unwrap();
-                    let label_text = PropertyStr::wrap(&editbox, Role::App, "text", 0).unwrap();
-
-                    let value = setting_value(&setting_clone2.prop);
-
-                    setting_root2
-                        .lookup_node("/value_bg_bool_true")
-                        .unwrap()
-                        .set_property_bool(atom, Role::App, "is_visible", false)
-                        .unwrap();
-                    setting_root2
-                        .lookup_node("/value_bg_bool_false")
-                        .unwrap()
-                        .set_property_bool(atom, Role::App, "is_visible", false)
-                        .unwrap();
-                    setting_root2
-                        .lookup_node("/bool_icon_bg_true")
-                        .unwrap()
-                        .set_property_bool(atom, Role::App, "is_visible", false)
-                        .unwrap();
-                    setting_root2
-                        .lookup_node("/bool_icon_bg_false")
-                        .unwrap()
-                        .set_property_bool(atom, Role::App, "is_visible", false)
-                        .unwrap();
-
-                    if matches!(value, PropertyValue::Bool(false)) {
-                        setting_clone2.prop.set_bool(atom, Role::User, 0, true).unwrap();
-                        label_text.set(atom, "TRUE");
-
-                        setting_root2
-                            .lookup_node("/value_bg_bool_true")
-                            .unwrap()
-                            .set_property_bool(atom, Role::App, "is_visible", true)
-                            .unwrap();
-                        setting_root2
-                            .lookup_node("/bool_icon_bg_true")
-                            .unwrap()
-                            .set_property_bool(atom, Role::App, "is_visible", true)
-                            .unwrap();
-
-                        let node = setting_root2.lookup_node("/value_label").unwrap();
-                        let prop = node.get_property("text_color").unwrap();
-                        prop.set_f32(atom, Role::App, 0, 0.75).unwrap();
-                        prop.set_f32(atom, Role::App, 1, 0.75).unwrap();
-                        prop.set_f32(atom, Role::App, 2, 0.75).unwrap();
-                        prop.set_f32(atom, Role::App, 3, 1.).unwrap();
-                    } else {
-                        setting_clone2.prop.set_bool(atom, Role::User, 0, false).unwrap();
-                        label_text.set(atom, "FALSE");
-
-                        setting_root2
-                            .lookup_node("/value_bg_bool_false")
-                            .unwrap()
-                            .set_property_bool(atom, Role::App, "is_visible", true)
-                            .unwrap();
-                        setting_root2
-                            .lookup_node("/bool_icon_bg_false")
-                            .unwrap()
-                            .set_property_bool(atom, Role::App, "is_visible", true)
-                            .unwrap();
-
-                        let node = setting_root2.lookup_node("/value_label").unwrap();
-                        let prop = node.get_property("text_color").unwrap();
-                        prop.set_f32(atom, Role::App, 0, 0.9).unwrap();
-                        prop.set_f32(atom, Role::App, 1, 0.4).unwrap();
-                        prop.set_f32(atom, Role::App, 2, 0.4).unwrap();
-                        prop.set_f32(atom, Role::App, 3, 1.).unwrap();
-                    }
+                    let on =
+                        matches!(setting_value(&setting_clone2.prop), PropertyValue::Bool(true));
+                    setting_clone2.prop.set_bool(atom, Role::User, 0, !on).unwrap();
+                    refresh_bool_row(&setting_clone2, &setting_root2, atom);
                 } else {
-                    // Hide the setting value label (set its text empty)
-                    // TODO?: Visilibity property on labels
-                    let editbox = setting_root2.lookup_node("/value_label").unwrap();
-                    let label_text = PropertyStr::wrap(&editbox, Role::App, "text", 0).unwrap();
-                    label_text.set(atom, "");
-
-                    // Show the editbox
-                    let node = setting_root2.lookup_node("/value_editbox").unwrap();
-                    node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
-                    node.set_property_bool(atom, Role::App, "is_focused", true).unwrap();
-                    if !was_active {
-                        node.set_property_str(
-                            atom,
-                            Role::App,
-                            "text",
-                            value_as_string(&setting_value(&setting_clone2.prop)),
-                        )
-                        .unwrap();
-                    }
-
-                    // Disable the selector button so the editbox receives clicks
-                    setting_root2
-                        .lookup_node("/selector_btn")
-                        .unwrap()
-                        .set_property_bool(atom, Role::App, "is_active", false)
-                        .unwrap();
-
-                    // Show confirm button
-                    setting_root2
-                        .lookup_node("/confirm_btn_bg")
-                        .unwrap()
-                        .set_property_bool(atom, Role::App, "is_visible", true)
-                        .unwrap();
+                    row_start_editing(&setting_clone2, &setting_root2, atom);
                 }
 
                 refresh_setting(setting_clone2.clone(), setting_root2.clone());
@@ -1700,7 +1552,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             setting_layer_node.link(node.clone());
 
             let node = create_button("confirm_btn");
-            node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+            node.set_property_bool(atom, Role::App, "is_active", false).unwrap();
             let prop = node.get_property("rect").unwrap();
             prop.set_default_expr(0, cc.compile("w - CONFIRM_BTN_W").unwrap()).unwrap();
             prop.set_default_f32(1, 0.).unwrap();
@@ -1720,18 +1572,12 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 node.register("click", slot).unwrap();
                 let setting2 = setting.clone();
                 let sg_root2 = setting_layer_node.clone();
-                let active_setting2 = active_setting.clone();
                 let editz_text2 = editz_text.clone();
                 let listen_click = app.ex.spawn(async move {
                     while let Ok(_) = recvr.recv().await {
                         info!("confirm clicked");
-                        update_setting(
-                            setting2.clone(),
-                            sg_root2.clone(),
-                            active_setting2.clone(),
-                            editz_text2.clone(),
-                        )
-                        .await;
+                        update_setting(setting2.clone(), sg_root2.clone(), editz_text2.clone())
+                            .await;
                         refresh_setting(setting2.clone(), sg_root2.clone());
                     }
                 });
@@ -1785,8 +1631,6 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
             node.register("click", slot).unwrap();
             let setting2 = setting.clone();
             let sg_root2 = setting_layer_node.clone();
-            let active_setting2 = active_setting.clone();
-            let editz_text2 = editz_text.clone();
             let listen_click = app.ex.spawn(async move {
                 while let Ok(_) = recvr.recv().await {
                     info!("reset clicked");
@@ -1803,34 +1647,10 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                         reset_slider_row(&setting2, &sg_root2, atom);
                     }
 
-                    // Show the selected setting value label (set its text empty)
-                    // of the selected setting, if there's one
-                    if let Some(node) = sg_root2.lookup_node("/value_label") {
-                        let text = PropertyStr::wrap(&node, Role::App, "text", 0).unwrap();
-                        text.set(atom, value_as_string(&setting_value(&setting2.prop)));
-                    }
-
                     if let Some(node) = sg_root2.lookup_node("/value_dropdown") {
                         sync_dropdown(&node, &setting2, atom);
                     }
-
-                    if let Some(node) = sg_root2.lookup_node("/value_editbox") {
-                        node.set_property_str(
-                            atom,
-                            Role::App,
-                            "text",
-                            value_as_string(&setting_value(&setting2.prop)),
-                        )
-                        .unwrap();
-                    }
-
-                    update_setting(
-                        setting2.clone(),
-                        sg_root2.clone(),
-                        active_setting2.clone(),
-                        editz_text2.clone(),
-                    )
-                    .await;
+                    row_stop_editing(&setting2, &sg_root2, atom);
                     refresh_setting(setting2.clone(), sg_root2.clone());
                 }
             });
@@ -1846,6 +1666,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
         let redraw2 = app.redraw_trigger.clone();
         let settings_map2 = settings_map.clone();
         let info_shown2 = info_shown.clone();
+        let active_setting2 = active_setting.clone();
         let is_visible = layer_node.get_property("is_visible").unwrap();
         let is_visible_sub = is_visible.subscribe_modify();
         let listen_visible = app.ex.spawn(async move {
@@ -1860,6 +1681,7 @@ pub async fn make(app: &App, window: SceneNodePtr, i18n_fish: &I18nBabelFish) {
                 }
 
                 if !is_visible.get_bool(0).unwrap() {
+                    end_active_row_edit(&sg_root2, &active_setting2).await;
                     continue
                 }
                 let atom = &mut redraw2.make_guard(gfxtag!("settings resync"));
@@ -2272,78 +2094,105 @@ fn refresh_setting(setting: Arc<Setting>, sn: SceneNodePtr) {
         .unwrap();
 }
 
-async fn update_setting(
-    setting: Arc<Setting>,
-    sn: SceneNodePtr,
-    active_setting: Arc<Mutex<Option<Arc<Setting>>>>,
-    editz_text: Option<PropertyStr>,
-) {
-    let atom = &mut PropertyAtomicGuard::none();
-
-    // Snapshot the edited text before the editbox is cleared below, since
-    // editz_text wraps the very property that gets reset to empty
-    let edited_text = editz_text.map(|prop| prop.get());
-
+/// Take a row out of edit mode.
+fn row_stop_editing(setting: &Arc<Setting>, sn: &SceneNodePtr, atom: &mut PropertyAtomicGuard) {
     if let Some(node) = sn.lookup_node("/value_editbox") {
         node.set_property_bool(atom, Role::App, "is_active", false).unwrap();
         node.set_property_bool(atom, Role::App, "is_focused", false).unwrap();
         node.set_property_str(atom, Role::App, "text", "").unwrap();
-        node.call_method("unfocus", vec![]).await.unwrap();
     }
 
-    // Re-enable the selector button so the row can be selected again.
-    // Slider rows are excluded: they have no "/value_label" for
-    // select() to unwrap.
+    if let Some(node) = sn.lookup_node("/confirm_btn") {
+        node.set_property_bool(atom, Role::App, "is_active", false).unwrap();
+    }
+    if let Some(node) = sn.lookup_node("/confirm_btn_bg") {
+        node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
+    }
+
+    if let Some(node) = sn.lookup_node("/value_label") {
+        node.set_property_str(
+            atom,
+            Role::App,
+            "text",
+            value_as_string(&setting_value(&setting.prop)),
+        )
+        .unwrap();
+    }
+
     if !matches!(setting.spec.widget, Widget::Slider { .. }) {
-        // Enum rows have no selector button, and bool rows keep theirs
-        // always active, so the lookup is skipped or a no-op for them
         if let Some(node) = sn.lookup_node("/selector_btn") {
             node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
         }
     }
+}
+
+/// Put a row into edit mode: the inverse of [`row_stop_editing`].
+fn row_start_editing(setting: &Arc<Setting>, sn: &SceneNodePtr, atom: &mut PropertyAtomicGuard) {
+    let value = setting_value(&setting.prop);
+
+    if let Some(node) = sn.lookup_node("/value_label") {
+        node.set_property_str(atom, Role::App, "text", "").unwrap();
+    }
+
+    if let Some(node) = sn.lookup_node("/value_editbox") {
+        node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+        node.set_property_bool(atom, Role::App, "is_focused", true).unwrap();
+        node.set_property_str(atom, Role::App, "text", value_as_string(&value)).unwrap();
+    }
+
+    if let Some(node) = sn.lookup_node("/selector_btn") {
+        node.set_property_bool(atom, Role::App, "is_active", false).unwrap();
+    }
+    if let Some(node) = sn.lookup_node("/confirm_btn") {
+        node.set_property_bool(atom, Role::App, "is_active", true).unwrap();
+    }
+    if let Some(node) = sn.lookup_node("/confirm_btn_bg") {
+        node.set_property_bool(atom, Role::App, "is_visible", true).unwrap();
+    }
+}
+
+/// End the edit of whichever row is currently selected, if any.
+async fn end_active_row_edit(
+    sg_root: &SceneNodePtr,
+    active_setting: &Arc<Mutex<Option<Arc<Setting>>>>,
+) {
+    let Some(setting) = active_setting.lock().unwrap().take() else { return };
+
+    let path = format!("/window/content/settings_layer/settings/{}", setting.name);
+    let Some(row) = sg_root.lookup_node(&path) else { return };
+
+    let atom = &mut PropertyAtomicGuard::none();
+    row_stop_editing(&setting, &row, atom);
+
+    if let Some(node) = row.lookup_node("/value_editbox") {
+        node.call_method("unfocus", vec![]).await.unwrap();
+    }
+}
+
+async fn update_setting(setting: Arc<Setting>, sn: SceneNodePtr, editz_text: Option<PropertyStr>) {
+    let atom = &mut PropertyAtomicGuard::none();
+
+    let edited_text = editz_text.map(|prop| prop.get());
+
+    row_stop_editing(&setting, &sn, atom);
 
     let Some(value_str) = edited_text else { return };
 
-    match &setting_value(&setting.prop) {
+    let applied = match &setting_value(&setting.prop) {
         PropertyValue::Uint32(_) => {
-            let parsed = value_str.parse::<u32>();
-            if let Ok(value) = parsed {
-                if let Some(node) = sn.lookup_node("/value_label") {
-                    node.set_property_str(atom, Role::App, "text", &value_str).unwrap();
-                }
-                if let Some(node) = sn.lookup_node("/confirm_btn_bg") {
-                    node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
-                }
-                setting.prop.set_u32(atom, Role::User, 0, value).unwrap();
-                let mut active_setting_value = active_setting.lock().unwrap();
-                *active_setting_value = None;
-            }
+            value_str.parse::<u32>().map(|v| setting.prop.set_u32(atom, Role::User, 0, v)).is_ok()
         }
         PropertyValue::Float32(_) => {
-            let parsed = value_str.parse::<f32>();
-            if let Ok(value) = parsed {
-                if let Some(node) = sn.lookup_node("/value_label") {
-                    node.set_property_str(atom, Role::App, "text", &value_str).unwrap();
-                }
-                if let Some(node) = sn.lookup_node("/confirm_btn_bg") {
-                    node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
-                }
-                setting.prop.set_f32(atom, Role::User, 0, value).unwrap();
-                let mut active_setting_value = active_setting.lock().unwrap();
-                *active_setting_value = None;
-            }
+            value_str.parse::<f32>().map(|v| setting.prop.set_f32(atom, Role::User, 0, v)).is_ok()
         }
-        PropertyValue::Str(_) => {
-            if let Some(node) = sn.lookup_node("/value_label") {
-                node.set_property_str(atom, Role::App, "text", &value_str).unwrap();
-            }
-            if let Some(node) = sn.lookup_node("/confirm_btn_bg") {
-                node.set_property_bool(atom, Role::App, "is_visible", false).unwrap();
-            }
-            setting.prop.set_str(atom, Role::User, 0, &value_str).unwrap();
-            let mut active_setting_value = active_setting.lock().unwrap();
-            *active_setting_value = None;
-        }
-        _ => {}
+        PropertyValue::Str(_) => setting.prop.set_str(atom, Role::User, 0, &value_str).is_ok(),
+        _ => false,
     };
+    if !applied {
+        return
+    }
+
+    if let Some(node) = sn.lookup_node("/value_label") {
+        node.set_property_str(atom, Role::App, "text", &value_str).unwrap();
+    }
 }
