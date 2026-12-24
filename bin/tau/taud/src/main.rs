@@ -90,6 +90,9 @@ const TAUD_GENESIS_CONTENTS: &[u8] = b"taud-v1";
 /// 24-hour history window. Older events are evicted from kvdb.
 const TAUD_MAX_DAGS: usize = 1;
 
+/// Default Event content size limit. This is the maximum size of a single event's content in bytes.
+const TAUD_EVENT_CONTENT_MAX_BYTES: u64 = 256 * 1024;
+
 /// Per-epoch limit printed by `--gen-rln-identity`.
 fn generated_rln_identity_user_msg_limit() -> u64 {
     darkfi::event_graph::rln::GENESIS_USER_MSG_LIMIT
@@ -730,6 +733,7 @@ pub const TAUD_GENESIS_COMMITMENTS_REPR: &[[u8; 32]] = &[
             Vec::new()
         },
         max_dags: Some(TAUD_MAX_DAGS),
+        event_content_max_bytes: TAUD_EVENT_CONTENT_MAX_BYTES,
     };
     let event_graph = match if let Some(zk_key_db) = zk_key_db.clone() {
         EventGraph::new_with_zk_key_db(

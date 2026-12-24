@@ -82,6 +82,9 @@ const RESYNC_POLL_INTERVAL: u64 = 10;
 /// Wall-clock vs monotonic skew (ms) above which a suspend/resume is assumed.
 const SUSPEND_SKEW_THRESHOLD_MS: u64 = 5_000;
 
+/// Default Event content size limit. This is the maximum size of a single event's content in bytes.
+const DARKIRC_EVENT_CONTENT_MAX_BYTES: u64 = 4 * 1024; // 4 Kib
+
 /// Current UNIX timestamp in milliseconds.
 fn unix_timestamp_millis() -> u64 {
     UNIX_EPOCH.elapsed().unwrap_or_default().as_millis().try_into().unwrap_or(u64::MAX)
@@ -272,6 +275,7 @@ impl DarkIrc {
                 rln_enabled: false,
                 pregenerated_identity_commitments: vec![],
                 max_dags: Some(24),
+                event_content_max_bytes: DARKIRC_EVENT_CONTENT_MAX_BYTES,
             },
             ex.clone(),
         )

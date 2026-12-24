@@ -31,7 +31,10 @@ use url::Url;
 
 use crate::{
     error::Result,
-    event_graph::{proto::ProtocolEventGraph, Event, EventGraph, EventGraphConfig, EventGraphPtr},
+    event_graph::{
+        proto::{self, ProtocolEventGraph},
+        Event, EventGraph, EventGraphConfig, EventGraphPtr,
+    },
     net::{session::SESSION_DEFAULT, settings::NetworkProfile, P2p, Settings},
 };
 
@@ -47,6 +50,7 @@ pub fn test_config() -> EventGraphConfig {
         rln_enabled: true,
         pregenerated_identity_commitments: test_pregenerated_identity_commitments(),
         max_dags: Some(24),
+        event_content_max_bytes: proto::EVENT_CONTENT_MAX_BYTES,
     }
 }
 

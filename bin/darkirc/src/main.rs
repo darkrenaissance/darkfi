@@ -85,6 +85,9 @@ const DARKIRC_HOURS_ROTATION: u64 = 1;
 /// deployment never appear valid on another.
 const DARKIRC_GENESIS_CONTENTS: &[u8] = b"darkirc-v1";
 
+/// Default Event content size limit. This is the maximum size of a single event's content in bytes.
+const DARKIRC_EVENT_CONTENT_MAX_BYTES: u64 = 4 * 1024; // 4 Kib
+
 /// Per-epoch limit printed by `--gen-rln-identity`.
 fn generated_rln_identity_user_msg_limit() -> u64 {
     GENESIS_USER_MSG_LIMIT
@@ -541,6 +544,7 @@ pub const DARKIRC_GENESIS_COMMITMENTS_REPR: &[[u8; 32]] = &[
             Vec::new()
         },
         max_dags,
+        event_content_max_bytes: DARKIRC_EVENT_CONTENT_MAX_BYTES,
     };
     let event_graph = match if let Some(zk_key_db) = zk_key_db.clone() {
         EventGraph::new_with_zk_key_db(

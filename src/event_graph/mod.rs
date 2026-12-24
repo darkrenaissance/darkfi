@@ -139,6 +139,9 @@ pub struct EventGraphConfig {
     /// older than 24 hours are lost. With `hours_rotation = 6` and
     /// `max_dags = Some(24)`, the window is 6 days.
     pub max_dags: Option<usize>,
+    /// Maximum event content payload size in bytes. Checked after decode
+    /// (app-configured; must not exceed protocol decode cap).
+    pub event_content_max_bytes: u64,
 }
 
 impl EventGraphConfig {
@@ -146,6 +149,11 @@ impl EventGraphConfig {
     pub fn validate(&self) -> Result<()> {
         if self.max_dags == Some(0) {
             return Err(Error::Custom("event graph max_dags must be greater than 0".into()))
+        }
+        if self.event_content_max_bytes == 0 ||
+            self.event_content_max_bytes > proto::EVENT_CONTENT_MAX_BYTES
+        {
+            return Err(Error::Custom("event graph event_content_max_bytes out of range".into()))
         }
 
         self.rotation_period_millis()?;

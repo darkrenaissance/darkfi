@@ -43,14 +43,13 @@ use super::{
     event::Header,
     filter_requested_event_rep,
     rln::{self, prepare_slash_proof_request, sss_recover, RLNNode, RlnProver, SlashBlob},
-    Event, EventGraphPtr, LayerUTips, NULL_ID, NULL_PARENTS,
+    Event, EventGraphPtr, LayerUTips, NULL_ID, NULL_PARENTS, N_EVENT_PARENTS,
 };
 use crate::{
     impl_p2p_message,
     net::{
-        metering::{MeteringConfiguration, DEFAULT_METERING_CONFIGURATION},
-        ChannelPtr, Message, MessageSubscription, ProtocolBase, ProtocolBasePtr,
-        ProtocolJobsManager, ProtocolJobsManagerPtr,
+        metering::MeteringConfiguration, ChannelPtr, Message, MessageSubscription, ProtocolBase,
+        ProtocolBasePtr, ProtocolJobsManager, ProtocolJobsManagerPtr,
     },
     system::msleep,
     util::time::NanoTimestamp,
@@ -123,6 +122,46 @@ pub const MAX_HEADER_REP_HEADERS: usize = 4096;
 pub const MAX_TIP_REP_TIPS: usize = 1024;
 /// Maximum events served for one paginated range request.
 pub const MAX_RANGE_PAGE_SIZE: usize = 100;
+
+// Metering: raw-count (score 1) over a 10s window. Over threshold the queue
+// sleeps `(total - threshold) * sleep_step` ms; inbound sleeps in the handler,
+// outbound sleeps 2x before send. Sum of thresholds is the global drop limit.
+const METER_GOSSIP: MeteringConfiguration = MeteringConfiguration {
+    threshold: 100,
+    sleep_step: 100,
+    expiry_time: NanoTimestamp::from_secs(10),
+};
+const METER_RARE: MeteringConfiguration = MeteringConfiguration {
+    threshold: 10,
+    sleep_step: 500,
+    expiry_time: NanoTimestamp::from_secs(10),
+};
+const METER_SYNC_BULK: MeteringConfiguration = MeteringConfiguration {
+    threshold: 600,
+    sleep_step: 25,
+    expiry_time: NanoTimestamp::from_secs(10),
+};
+const METER_SYNC_PAGE: MeteringConfiguration = MeteringConfiguration {
+    threshold: 60,
+    sleep_step: 150,
+    expiry_time: NanoTimestamp::from_secs(10),
+};
+const METER_RANGE: MeteringConfiguration = MeteringConfiguration {
+    threshold: 100,
+    sleep_step: 150,
+    expiry_time: NanoTimestamp::from_secs(10),
+};
+
+// Wire caps (enforced before deserialization). Derived from the protocol
+// maxima above so compliant messages pass; content/proof ceilings are the
+// tunable assumptions.
+pub const EVENT_CONTENT_MAX_BYTES: u64 = 256 * 1024; // app payload ceiling (e.g. TaU snapshots)
+const RLN_PROOF_MAX_BYTES: u64 = 8192; // halo2 Proof bytes ceiling (raise if circuits grow)
+const RLN_BLOB_MAX_BYTES: u64 = 3 + RLN_PROOF_MAX_BYTES + 32 + 32 + 8 + 32; // varint+proof+y+nullifier+limit+root
+const HEADER_BYTES: u64 = 8 + (N_EVENT_PARENTS as u64 * 32) + 8 + 32; // ts + parents + layer + hash
+const EVENT_MAX_BYTES: u64 = HEADER_BYTES + 5 + EVENT_CONTENT_MAX_BYTES; // header + content-len + content
+const TIPS_MAX_BYTES: u64 = 3 + ((8 + 3 + 32) * MAX_TIP_REP_TIPS as u64); // worst-case: 1 tip/layer
+const DAG_NAME_MAX_BYTES: u64 = 1 + 64;
 
 pub(crate) fn count_layer_tips(tips: &LayerUTips) -> usize {
     tips.values().map(HashSet::len).sum()
@@ -219,17 +258,35 @@ impl MovingWindow {
 /// Broadcast a new event (header + content + optional RLN blob).
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct EventPut(pub Event, pub Vec<u8>);
-impl_p2p_message!(EventPut, "EventGraph::EventPut", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(
+    EventPut,
+    "EventGraph::EventPut",
+    EVENT_MAX_BYTES + RLN_BLOB_MAX_BYTES,
+    1,
+    METER_GOSSIP
+);
 
 /// Broadcast a static-DAG event (RLN registration / slashing).
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct StaticPut(pub Event, pub Vec<u8>);
-impl_p2p_message!(StaticPut, "EventGraph::StaticPut", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(
+    StaticPut,
+    "EventGraph::StaticPut",
+    EVENT_MAX_BYTES + RLN_BLOB_MAX_BYTES,
+    1,
+    METER_RARE
+);
 
 /// Request full events by their IDs.
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct EventReq(pub Vec<blake3::Hash>);
-impl_p2p_message!(EventReq, "EventGraph::EventReq", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(
+    EventReq,
+    "EventGraph::EventReq",
+    1 + (32 * MAX_EVENT_REQ_IDS as u64),
+    1,
+    METER_SYNC_BULK
+);
 
 /// Reply with full events, plus optional aligned blobs.
 ///
@@ -244,32 +301,52 @@ impl_p2p_message!(EventReq, "EventGraph::EventReq", 0, 0, DEFAULT_METERING_CONFI
 /// events means rejection.
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct EventRep(pub Vec<Event>, pub Vec<Vec<u8>>);
-impl_p2p_message!(EventRep, "EventGraph::EventRep", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(
+    EventRep,
+    "EventGraph::EventRep",
+    1 + (EVENT_MAX_BYTES * MAX_EVENT_REP_EVENTS as u64) +
+        1 +
+        (RLN_BLOB_MAX_BYTES * MAX_EVENT_REP_EVENTS as u64),
+    1,
+    METER_SYNC_BULK
+);
 
 /// Broadcast a single header (unused in current flow, reserved).
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct HeaderPut(pub Header);
-impl_p2p_message!(HeaderPut, "EventGraph::HeaderPut", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(HeaderPut, "EventGraph::HeaderPut", HEADER_BYTES, 1, METER_GOSSIP);
 
 /// Request headers that the peer has but we don't, given our tips.
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct HeaderReq(pub String, pub LayerUTips);
-impl_p2p_message!(HeaderReq, "EventGraph::HeaderReq", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(
+    HeaderReq,
+    "EventGraph::HeaderReq",
+    DAG_NAME_MAX_BYTES + TIPS_MAX_BYTES,
+    1,
+    METER_SYNC_PAGE
+);
 
 /// Reply with headers.
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct HeaderRep(pub Vec<Header>);
-impl_p2p_message!(HeaderRep, "EventGraph::HeaderRep", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(
+    HeaderRep,
+    "EventGraph::HeaderRep",
+    3 + (HEADER_BYTES * MAX_HEADER_REP_HEADERS as u64),
+    1,
+    METER_SYNC_PAGE
+);
 
 /// Request a peer's current unreferenced tips for a DAG.
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct TipReq(pub String);
-impl_p2p_message!(TipReq, "EventGraph::TipReq", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(TipReq, "EventGraph::TipReq", DAG_NAME_MAX_BYTES, 1, METER_SYNC_PAGE);
 
 /// Reply with unreferenced tips.
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct TipRep(pub LayerUTips);
-impl_p2p_message!(TipRep, "EventGraph::TipRep", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(TipRep, "EventGraph::TipRep", TIPS_MAX_BYTES, 1, METER_SYNC_PAGE);
 
 /// Pagination direction for [`RangeReq`].
 #[derive(Clone, Debug, SerialEncodable, SerialDecodable)]
@@ -323,7 +400,13 @@ pub struct RangeReq {
     /// Maximum number of events to return.
     pub limit: u32,
 }
-impl_p2p_message!(RangeReq, "EventGraph::RangeReq", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(
+    RangeReq,
+    "EventGraph::RangeReq",
+    DAG_NAME_MAX_BYTES + 40 + 8 + 4,
+    1,
+    METER_RANGE
+);
 
 /// Reply to a [`RangeReq`] with events and aligned RLN blobs.
 ///
@@ -335,7 +418,17 @@ impl_p2p_message!(RangeReq, "EventGraph::RangeReq", 0, 0, DEFAULT_METERING_CONFI
 /// events in the requested direction.
 #[derive(Clone, SerialEncodable, SerialDecodable)]
 pub struct RangeRep(pub Vec<Event>, pub Vec<Vec<u8>>, pub RangeCursor, pub bool);
-impl_p2p_message!(RangeRep, "EventGraph::RangeRep", 0, 0, DEFAULT_METERING_CONFIGURATION);
+impl_p2p_message!(
+    RangeRep,
+    "EventGraph::RangeRep",
+    1 + (EVENT_MAX_BYTES * MAX_RANGE_PAGE_SIZE as u64) +
+        1 +
+        (RLN_BLOB_MAX_BYTES * MAX_RANGE_PAGE_SIZE as u64) +
+        40 +
+        1,
+    1,
+    METER_RANGE
+);
 
 /// Per-connection protocol handler for the Event Graph.
 ///
@@ -509,7 +602,9 @@ impl ProtocolEventGraph {
             // Cheap structural validation happens before RLN proof verification
             // so malformed content, timestamps, or parent sets cannot force
             // expensive proof work or mutate RLN metadata.
-            if !event.validate_new() {
+            if !event.validate_new() ||
+                (event.content().len() as u64) > self.event_graph.config.event_content_max_bytes
+            {
                 self.clone().strike().await?;
                 continue
             }
@@ -640,6 +735,12 @@ impl ProtocolEventGraph {
                 self.channel.stop().await;
                 return false
             };
+            if rep.0.iter().any(|e| {
+                (e.content().len() as u64) > self.event_graph.config.event_content_max_bytes
+            }) {
+                let _ = self.clone().strike().await;
+                return false
+            }
 
             let parents = match filter_parent_event_rep(
                 &requested,
@@ -828,7 +929,9 @@ impl ProtocolEventGraph {
                 self.channel.ban().await;
                 return Err(Error::MaliciousFlood)
             }
-            if !event.validate_new_static() {
+            if !event.validate_new_static() ||
+                (event.content().len() as u64) > self.event_graph.config.event_content_max_bytes
+            {
                 self.clone().strike().await?;
                 continue
             }
@@ -1122,5 +1225,103 @@ impl ProtocolEventGraph {
                 debug!(target: "event_graph::protocol", "Broadcast was not admitted: {e}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use darkfi_sdk::pasta::pallas;
+    use darkfi_serial::serialize_async;
+
+    use super::*;
+    use crate::zk::proof::Proof;
+
+    fn max_event() -> Event {
+        Event {
+            header: Header {
+                timestamp: u64::MAX,
+                parents: [blake3::hash(b"p"); N_EVENT_PARENTS],
+                layer: u64::MAX,
+                content_hash: blake3::hash(b"c"),
+            },
+            content: vec![0u8; EVENT_CONTENT_MAX_BYTES as usize],
+        }
+    }
+
+    #[test]
+    fn evgr_message_caps_cover_max_payloads() {
+        let dag = "0".repeat(64);
+        let mut tips = LayerUTips::new();
+        for layer in 0..MAX_TIP_REP_TIPS as u64 {
+            tips.insert(layer, [blake3::hash(&layer.to_le_bytes())].into_iter().collect());
+        }
+
+        let ev = max_event();
+        let blob = vec![0u8; RLN_PROOF_MAX_BYTES as usize];
+        let cases: &[(&str, u64, Vec<u8>)] = &[
+            (
+                "EventReq",
+                1 + (32 * MAX_EVENT_REQ_IDS as u64),
+                smol::block_on(serialize_async(&EventReq(vec![
+                    blake3::hash(b"id");
+                    MAX_EVENT_REQ_IDS
+                ]))),
+            ),
+            (
+                "EventPut",
+                EVENT_MAX_BYTES + RLN_BLOB_MAX_BYTES,
+                smol::block_on(serialize_async(&EventPut(ev.clone(), blob.clone()))),
+            ),
+            (
+                "EventRep",
+                1 + (EVENT_MAX_BYTES * MAX_EVENT_REP_EVENTS as u64) +
+                    1 +
+                    (RLN_BLOB_MAX_BYTES * MAX_EVENT_REP_EVENTS as u64),
+                smol::block_on(serialize_async(&EventRep(
+                    vec![ev.clone(); MAX_EVENT_REP_EVENTS],
+                    vec![blob.clone(); MAX_EVENT_REP_EVENTS],
+                ))),
+            ),
+            (
+                "HeaderReq",
+                DAG_NAME_MAX_BYTES + TIPS_MAX_BYTES,
+                smol::block_on(serialize_async(&HeaderReq(dag.clone(), tips.clone()))),
+            ),
+            (
+                "HeaderRep",
+                3 + (HEADER_BYTES * MAX_HEADER_REP_HEADERS as u64),
+                smol::block_on(serialize_async(&HeaderRep(vec![
+                    ev.header.clone();
+                    MAX_HEADER_REP_HEADERS
+                ]))),
+            ),
+            (
+                "RangeRep",
+                1 + (EVENT_MAX_BYTES * MAX_RANGE_PAGE_SIZE as u64) +
+                    1 +
+                    (RLN_BLOB_MAX_BYTES * MAX_RANGE_PAGE_SIZE as u64) +
+                    40 +
+                    1,
+                smol::block_on(serialize_async(&RangeRep(
+                    vec![ev.clone(); MAX_RANGE_PAGE_SIZE],
+                    vec![blob.clone(); MAX_RANGE_PAGE_SIZE],
+                    RangeCursor::newest(),
+                    true,
+                ))),
+            ),
+        ];
+        for (name, cap, bytes) in cases {
+            let len = bytes.len() as u64;
+            assert!(len <= *cap, "{name}: {len} > {cap}");
+        }
+
+        let rln = rln::Blob {
+            proof: Proof::new(vec![0u8; RLN_PROOF_MAX_BYTES as usize]),
+            y: pallas::Base::from(0u64),
+            internal_nullifier: pallas::Base::from(0u64),
+            user_msg_limit: u64::MAX,
+            merkle_root: pallas::Base::from(0u64),
+        };
+        assert!(smol::block_on(serialize_async(&rln)).len() as u64 <= RLN_BLOB_MAX_BYTES);
     }
 }

@@ -121,7 +121,7 @@ mod tests {
 
     use darkfi::{
         event_graph::{
-            proto::{ProtocolEventGraph, RangeCursor, SyncDirection},
+            proto::{self, ProtocolEventGraph, RangeCursor, SyncDirection},
             Event, EventGraph, EventGraphConfig, EventGraphPtr, Header, NULL_PARENTS,
         },
         net::{
@@ -157,6 +157,7 @@ mod tests {
             rln_enabled: false,
             pregenerated_identity_commitments: Vec::new(),
             max_dags: Some(5),
+            event_content_max_bytes: proto::EVENT_CONTENT_MAX_BYTES,
         }
     }
 
