@@ -11,7 +11,7 @@ All darkfi node types are supported, i.e. darkfid, darkirc, taud,
 fud, etc.
 
 `dnet` is based on the design-pattern Model, View, Controller. We create
-a logical seperation between the underlying data structure or Model;
+a logical separation between the underlying data structure or Model;
 the ui rendering aspect which is the View; and the Controller or game
 engine that makes everything run.
 
