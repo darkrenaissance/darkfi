@@ -72,6 +72,7 @@ mod android_ui_consts {
     pub const FEED_BASELINE: f32 = 36.;
     pub const FEED_DATE_FONTSIZE: f32 = 32.;
     pub const FEED_CHANNEL_SPACING: f32 = 45.;
+    pub const FEED_ACTION_PADDING: f32 = 32.;
     pub const RECIPIENT_INPUT_MARGIN: f32 = 30.;
     pub const RECIPIENT_INPUT_PADDING_X: f32 = 40.;
     pub const RECIPIENT_INPUT_HEIGHT: f32 = 120.;
@@ -164,6 +165,7 @@ mod ui_consts {
     pub const FEED_BASELINE: f32 = 20.;
     pub const FEED_DATE_FONTSIZE: f32 = 16.;
     pub const FEED_CHANNEL_SPACING: f32 = 24.;
+    pub const FEED_ACTION_PADDING: f32 = 8.;
     pub const RECIPIENT_INPUT_MARGIN: f32 = 15.;
     pub const RECIPIENT_INPUT_PADDING_X: f32 = 20.;
     pub const RECIPIENT_INPUT_HEIGHT: f32 = 60.;

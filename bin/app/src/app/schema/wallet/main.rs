@@ -219,6 +219,24 @@ pub async fn make(
         .unwrap()
         .set_default_f32(0, FEED_CHANNEL_SPACING)
         .unwrap();
+
+    // "Copied link" overlay styling
+    let prop = privmsg_node.get_property("url_copy_fg_color").unwrap();
+    prop.set_default_f32_multi(&[0., 0.94, 1., 1.]).unwrap();
+    let prop = privmsg_node.get_property("url_copy_bg_color").unwrap();
+    prop.set_default_f32_multi(&[0.1, 0.1, 0.1, 0.9]).unwrap();
+    privmsg_node
+        .get_property("url_copy_font_size")
+        .unwrap()
+        .set_default_f32(0, FEED_FONTSIZE)
+        .unwrap();
+    privmsg_node
+        .get_property("url_copy_padding")
+        .unwrap()
+        .set_default_f32(0, FEED_ACTION_PADDING)
+        .unwrap();
+    privmsg_node.set_property_f32(atom, Role::App, "url_copy_offset", FEED_ACTION_PADDING).unwrap();
+
     let prop = privmsg_node.get_property("nick_colors").unwrap();
     #[rustfmt::skip]
     let nick_colors = [
