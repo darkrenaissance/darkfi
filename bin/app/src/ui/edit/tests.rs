@@ -366,6 +366,7 @@ fn first_draw_and_dependency_updates_style_layout_in_one_pass() {
                     color,
                     font,
                     lineheight,
+                    0.,
                     1.,
                     multiline.then_some(180. - padding[1] - padding[3]),
                     &[],
