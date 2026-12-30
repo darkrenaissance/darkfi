@@ -173,12 +173,17 @@ impl Editor {
         self.input.set_state(self.state.clone());
     }
 
-    pub fn select_word_at_point(&mut self, pos: Point) {
-        let pos = pos * self.window_scale.get();
-        let select = parley::Selection::word_from_point(&self.layout, pos.x, pos.y);
-        assert!(!select.is_collapsed());
+    /// Select the word under `pos`. Returns whether a word was selected.
+    pub fn select_word_at_point(&mut self, pos: Point) -> bool {
+        let scaled = pos * self.window_scale.get();
+        let select = parley::Selection::word_from_point(&self.layout, scaled.x, scaled.y);
+        if select.is_collapsed() {
+            self.move_to_pos(pos);
+            return false
+        }
         let select = select.text_range();
         self.set_selection(select.start, select.end);
+        true
     }
 
     pub fn get_cursor_pos(&self) -> Point {

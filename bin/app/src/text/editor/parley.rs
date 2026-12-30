@@ -135,7 +135,9 @@ impl Editor {
     pub fn move_to_pos(&mut self, _: Point) {
         unimplemented!()
     }
-    pub fn select_word_at_point(&mut self, _: Point) {
+
+    /// Select the word under `pos`. Returns whether a word was selected.
+    pub fn select_word_at_point(&mut self, _: Point) -> bool {
         unimplemented!()
     }
 

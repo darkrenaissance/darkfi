@@ -719,12 +719,18 @@ impl BaseEdit {
         self.finish_select(atom);
     }
 
-    /// This will select the entire word rather than move the cursor to that location
-    fn start_touch_select(&self, touch_pos: Point, atom: &mut PropertyAtomicGuard) {
+    /// This will select the entire word rather than move the cursor to that location.
+    /// Returns whether a word was selected, see `Editor::select_word_at_point`.
+    fn start_touch_select(&self, touch_pos: Point, atom: &mut PropertyAtomicGuard) -> bool {
         ed!("start_touch_select({touch_pos:?}) before=[{}]", self.dbg_state());
 
         let mut editor = self.editor.lock();
-        editor.select_word_at_point(touch_pos);
+        if !editor.select_word_at_point(touch_pos) {
+            ed!("start_touch_select: no word at point, caret placed");
+            drop(editor);
+            self.finish_select(atom);
+            return false
+        }
         editor.refresh();
 
         let seltext = editor.selected_text().unwrap();
@@ -733,6 +739,7 @@ impl BaseEdit {
 
         self.is_phone_select.store(true, Ordering::Relaxed);
         self.hide_cursor.store(true, Ordering::Relaxed);
+        true
     }
 
     /// `Down` passthrough: arm the touch. Grabbing a selection handle
@@ -939,25 +946,23 @@ impl BaseEdit {
             menu.add("Paste", ACTION_PASTE);
             // Set the menu pos to the current cursor pos
             menu.anchor = self.get_cursor_pos();
-
-            *self.touch_info.arm.lock() = TouchArm::Inactive;
-        } else {
+        } else if self.start_touch_select(local_pos, atom) {
             menu.add("Copy", ACTION_COPY);
             menu.add("Paste", ACTION_PASTE);
             menu.add("Select All", ACTION_SELALL);
 
-            self.start_touch_select(local_pos, atom);
-
-            {
-                let editor = self.editor.lock();
-                let (curs_lhs, _) = self.get_select_handles(&editor).unwrap();
+            if let Some((curs_lhs, _)) = self.get_select_handles(&self.editor.lock()) {
                 // Set the menu pos to the LHS of the selection
                 menu.anchor = curs_lhs + self.behave.inner_pos();
             }
-
-            // Word-selected: release must not set the cursor
-            *self.touch_info.arm.lock() = TouchArm::Inactive;
+        } else {
+            // No selectable word under the finger
+            menu.add("Paste", ACTION_PASTE);
+            menu.add("Select All", ACTION_SELALL);
+            menu.anchor = self.get_cursor_pos();
         }
+        // A long-press consumes the touch
+        *self.touch_info.arm.lock() = TouchArm::Inactive;
         self.action_mode.set(menu);
     }
 
