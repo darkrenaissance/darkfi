@@ -6,6 +6,8 @@ Install [rustup](rustup.rs) and `cargo install cargo-limit`, then run:
 make
 ```
 
+To make packages use `make linux-release` which are placed in `build/`.
+
 # Windows
 
 Built by cross-compiling on Linux using [cargo-xwin] (MSVC ABI, clang-cl/lld-link).
@@ -32,6 +34,18 @@ $ rustup component add llvm-tools
 $ cargo install --locked cargo-xwin
 ```
 
+You also need `makensis` in your PATH. Install `nsis` from your package manager
+otherwise you can compile it from the latest [nsis release] or grab it directly
+from [here][electron-nsis].
+
+```
+$ tar xf nsis-bundle-3.13.tar.gz
+$ cd nsis-bundle/
+$ mv linux/x64/makensis ~/.local/bin/
+$ mv windows/ ~/.local/share/nsis
+$ echo "export NSISDIR=~/.local/share/nsis/" >> ~/.bashrc
+```
+
 And build:
 
 ```
@@ -40,14 +54,16 @@ $ make win64-msvc
 
 The first run downloads the Windows SDK and MSVC CRT (a couple of GB) and
 caches them. Using cargo-xwin implies accepting Microsoft's SDK license.
-The resulting `darkfi-app.exe` is placed in `bin/app/`, and can be tested
-on Linux using `wine darkfi-app.exe`.
+The resulting packages are placed in `build/`, and can be tested
+on Linux using wine.
 
-If you get the error "VCRUNTIME140.dll was not found", then
-install [Microsoft Visual C++ Redistributable][msvc++].
+The exe is statically linked against the MSVC C runtime
+(`+crt-static`, set on the `win64-msvc` Makefile target), so it runs
+on a fresh Windows install without installing the VC++ Redistributable.
 
 [cargo-xwin]: https://github.com/rust-cross/cargo-xwin
-[msvc++]: https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#visual-studio-2015-2017-2019-and-2022
+[nsis-release]: https://sourceforge.net/projects/nsis/
+[electron-nsis]: https://github.com/electron-userland/electron-builder-binaries/releases/tag/nsis%402.0.4
 
 ## Windows release signing
 
@@ -64,6 +80,16 @@ Requires [jsign] and `osslsigncode` on PATH.
 
 Building for MacOS is done on a Mac. The `macos` target builds a
 universal (aarch64 + x86_64) binary.
+
+You will need the standard dev tools for Mac. Install xcode tools
+via `xcode-select --install`, download and install the [macports pkg][macports],
+then make sure you have git and wget.
+
+```
+$ sudo port install git
+$ sudo port install wget
+```
+
 Install [rustup](rustup.rs), then do:
 
 ```
@@ -71,8 +97,10 @@ $ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 $ make macos-release
 ```
 
-The resulting `darkfi-app.macos` is placed in `bin/app/`. It is ad-hoc
+The resulting packages are placed in `build/`. It is ad-hoc
 signed and runs as-is.
+
+[macports]: https://www.macports.org/install.php
 
 # Android
 
