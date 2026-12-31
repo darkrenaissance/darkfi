@@ -1961,11 +1961,12 @@ impl UIObject for BaseEdit {
         if btn == MouseButton::Right {
             let mut menu = action::Menu::new();
 
-            if self.text.get().is_empty() {
-                menu.add("Paste", ACTION_PASTE);
-            } else {
+            let has_text = !self.text.get().is_empty();
+            if has_text && self.editor.lock().selected_text().is_some() {
                 menu.add("Copy", ACTION_COPY);
-                menu.add("Paste", ACTION_PASTE);
+            }
+            menu.add("Paste", ACTION_PASTE);
+            if has_text {
                 menu.add("Select All", ACTION_SELALL);
             }
 
