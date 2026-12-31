@@ -110,3 +110,8 @@ chatview-file-status-initializing = 正在启动 fud
 chatview-file-status-idle = 点击下载
 chatview-file-status-downloading = 下载中
 chatview-file-status-downloaded = 已下载
+
+# Edit action menu
+edit-menu-copy = 复制
+edit-menu-paste = 粘贴
+edit-menu-select-all = 全选

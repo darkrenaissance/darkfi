@@ -320,9 +320,11 @@ fn first_draw_and_dependency_updates_style_layout_in_one_pass() {
     smol::block_on(async {
         for multiline in [false, true] {
             let f = Fixture::new(multiline).await;
+            let copy_label = f.edit.menu_label("edit-menu-copy");
+            let paste_label = f.edit.menu_label("edit-menu-paste");
             let mut menu = action::Menu::new();
-            menu.add("Copy", ACTION_COPY);
-            menu.add("Paste", ACTION_PASTE);
+            menu.add(&copy_label, ACTION_COPY);
+            menu.add(&paste_label, ACTION_PASTE);
             menu.anchor = Point::new(0., 100.);
             f.edit.action_mode.set(menu);
             let mut previous_height = None;
@@ -414,7 +416,8 @@ fn first_draw_and_dependency_updates_style_layout_in_one_pass() {
 
                 let action_padding = if updated { 10. } else { 6. };
                 let action_spacing = if updated { 21. } else { 13. };
-                let copy = text::make_layout("Copy", color, font, 0., 1., None, &[]);
+                let copy_label = f.edit.menu_label("edit-menu-copy");
+                let copy = text::make_layout(&copy_label, color, font, 0., 1., None, &[]);
                 let copy_width = copy.width() + 2. * action_padding;
                 let menu_y = 100. - (font + 2. * action_padding) / 2.;
                 assert!(f.edit.action_mode.hit(Point::new(copy_width / 2., menu_y)));

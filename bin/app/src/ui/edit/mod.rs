@@ -719,6 +719,14 @@ impl BaseEdit {
         self.finish_select(atom);
     }
 
+    fn menu_label(&self, id: &str) -> String {
+        if self.use_i18n.get() {
+            self.i18n.tr(id).unwrap_or_else(|| id.to_string())
+        } else {
+            id.to_string()
+        }
+    }
+
     /// This will select the entire word rather than move the cursor to that location.
     /// Returns whether a word was selected, see `Editor::select_word_at_point`.
     fn start_touch_select(&self, touch_pos: Point, atom: &mut PropertyAtomicGuard) -> bool {
@@ -943,13 +951,13 @@ impl BaseEdit {
         self.abs_to_local(&mut local_pos);
 
         if self.text.get().is_empty() {
-            menu.add("Paste", ACTION_PASTE);
+            menu.add(&self.menu_label("edit-menu-paste"), ACTION_PASTE);
             // Set the menu pos to the current cursor pos
             menu.anchor = self.get_cursor_pos();
         } else if self.start_touch_select(local_pos, atom) {
-            menu.add("Copy", ACTION_COPY);
-            menu.add("Paste", ACTION_PASTE);
-            menu.add("Select All", ACTION_SELALL);
+            menu.add(&self.menu_label("edit-menu-copy"), ACTION_COPY);
+            menu.add(&self.menu_label("edit-menu-paste"), ACTION_PASTE);
+            menu.add(&self.menu_label("edit-menu-select-all"), ACTION_SELALL);
 
             if let Some((curs_lhs, _)) = self.get_select_handles(&self.editor.lock()) {
                 // Set the menu pos to the LHS of the selection
@@ -957,8 +965,8 @@ impl BaseEdit {
             }
         } else {
             // No selectable word under the finger
-            menu.add("Paste", ACTION_PASTE);
-            menu.add("Select All", ACTION_SELALL);
+            menu.add(&self.menu_label("edit-menu-paste"), ACTION_PASTE);
+            menu.add(&self.menu_label("edit-menu-select-all"), ACTION_SELALL);
             menu.anchor = self.get_cursor_pos();
         }
         // A long-press consumes the touch
@@ -1963,11 +1971,11 @@ impl UIObject for BaseEdit {
 
             let has_text = !self.text.get().is_empty();
             if has_text && self.editor.lock().selected_text().is_some() {
-                menu.add("Copy", ACTION_COPY);
+                menu.add(&self.menu_label("edit-menu-copy"), ACTION_COPY);
             }
-            menu.add("Paste", ACTION_PASTE);
+            menu.add(&self.menu_label("edit-menu-paste"), ACTION_PASTE);
             if has_text {
-                menu.add("Select All", ACTION_SELALL);
+                menu.add(&self.menu_label("edit-menu-select-all"), ACTION_SELALL);
             }
 
             // Mouse pos relative to root layout

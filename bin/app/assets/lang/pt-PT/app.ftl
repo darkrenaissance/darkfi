@@ -111,3 +111,8 @@ chatview-file-status-initializing = iniciando o fud
 chatview-file-status-idle = toque para baixar
 chatview-file-status-downloading = baixando
 chatview-file-status-downloaded = baixado
+
+# Edit action menu
+edit-menu-copy = Copiar
+edit-menu-paste = Colar
+edit-menu-select-all = Selecionar tudo
